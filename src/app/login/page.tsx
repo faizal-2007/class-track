@@ -10,12 +10,9 @@ import {
   EyeOff, 
   ArrowRight, 
   CheckCircle2, 
-  ShieldCheck, 
   HelpCircle,
   X,
-  Building,
-  KeyRound,
-  Shield
+  KeyRound
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -50,69 +47,28 @@ export default function LoginPage() {
     <div className="min-h-[82vh] flex items-center justify-center py-8 px-4">
       <div className="w-full max-w-4xl grid md:grid-cols-2 gap-8 bg-white border border-[var(--border-grey)] rounded-2xl shadow-sm p-6 sm:p-10">
         
-        {/* Left column: Institutional Identity & Accreditation */}
-        <div className="flex flex-col justify-between border-b md:border-b-0 md:border-r border-gray-100 pb-6 md:pb-0 md:pr-8">
+        {/* Left column: Institutional Identity */}
+        <div className="flex flex-col justify-center border-b md:border-b-0 md:border-r border-gray-100 pb-6 md:pb-0 md:pr-8">
           <div>
-            <div className="relative h-16 w-52 mb-6">
+            <div className="relative h-20 w-56 mb-5">
               <Image
                 src="/logo.png"
                 alt="Yenepoya School of Engineering & Technology"
                 fill
-                sizes="208px"
+                sizes="224px"
                 className="object-contain object-left"
                 priority
               />
             </div>
             
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#92d40e]/15 text-[#4e7900] border border-[#92d40e]/30">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Official Attendance Portal
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-blue-50 text-[#1e3a8a] border border-blue-200">
-                EduTech Partner: Proxima
-              </span>
-            </div>
-
-            <h1 className="text-2xl font-black text-[#1e3a8a] tracking-tight">
+            <h1 className="text-3xl font-black text-[#1e3a8a] tracking-tight">
               Class Track
             </h1>
-            <p className="text-xs text-gray-600 mt-2 leading-relaxed">
-              Official attendance management system for <strong>Yenepoya School of Engineering &amp; Technology (YSET)</strong> in partnership with <strong>Proxima EduTech</strong>.
-            </p>
-
-            {/* Academic Programs */}
-            <div className="mt-5 p-3.5 bg-gray-50 rounded-xl border border-gray-100 space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                Academic Programs &amp; Schemes
-              </p>
-              <div className="flex flex-col gap-1.5 text-xs font-semibold text-gray-800">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#1e3a8a]"></span>
-                  <span>B.Tech Computer Science &amp; Engineering</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#1b9aaa]"></span>
-                  <span>B.Tech Artificial Intelligence &amp; Machine Learning</span>
-                </div>
-              </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#92d40e]/15 text-[#4e7900] border border-[#92d40e]/30">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Official Attendance Portal
+              </span>
             </div>
-
-            {/* Security Assurance */}
-            <div className="mt-6 space-y-2 text-xs text-gray-500">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Single-use signed dynamic QR security</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1e3a8a]" />
-                <span>Role-based access control &amp; university compliance</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 pt-4 border-t border-gray-100 text-[11px] text-gray-400 flex items-center justify-between">
-            <span>Yenepoya (Deemed to be University)</span>
-            <span className="font-mono text-[10px]">v2.5 (Production)</span>
           </div>
         </div>
 
