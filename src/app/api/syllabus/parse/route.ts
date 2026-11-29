@@ -3,15 +3,22 @@ import { GoogleGenAI, Type } from '@google/genai';
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+    const headerKey = req.headers.get('x-gemini-api-key')?.trim();
+    const apiKey = headerKey || process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+
     if (!apiKey) {
       return NextResponse.json(
         {
           success: false,
           error: 'GEMINI_API_KEY is not configured. Set GEMINI_API_KEY in .env.local or Supabase Secrets.',
+          needsApiKey: true,
         },
         { status: 500 }
       );
+    }
+
+    if (headerKey && !process.env.GEMINI_API_KEY) {
+      process.env.GEMINI_API_KEY = headerKey;
     }
 
     const formData = await req.formData();
