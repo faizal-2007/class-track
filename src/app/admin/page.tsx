@@ -198,14 +198,7 @@ export default function AdminDashboardPage() {
             <Building2 className="w-5 h-5" />
           </div>
           <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <span>Curriculum &amp; Hierarchy</span>
-              {!isCurriculumActive && (
-                <span className="text-[10px] font-black uppercase text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
-                  Inactive / Deleted
-                </span>
-              )}
-            </span>
+            <span>Curriculum &amp; Hierarchy</span>
             <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">

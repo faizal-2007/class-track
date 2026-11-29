@@ -343,7 +343,7 @@ class DataStore {
   }
 
   isCurriculumActive(): boolean {
-    return !this.curriculumSettings.is_deleted;
+    return !this.curriculumSettings.is_deleted && this.programDocs.length > 0;
   }
 
   updateCurriculumSettings(updates: Partial<CurriculumSettings>): CurriculumSettings {
@@ -765,15 +765,14 @@ class DataStore {
   }
 
   // --- Program Structure Documents (PDFs) ---
-  getProgramDocuments(includeDeleted = false): ProgramDocument[] {
-    if (!includeDeleted && this.curriculumSettings.is_deleted) {
-      return [];
-    }
+  getProgramDocuments(): ProgramDocument[] {
     return [...this.programDocs];
   }
 
   clearProgramDocuments() {
     this.programDocs = [];
+    this.curriculumSettings.is_deleted = true;
+    this.saveToStorage('curriculumSettings', this.curriculumSettings);
     this.saveToStorage('programDocs', this.programDocs);
   }
 
@@ -794,10 +793,16 @@ class DataStore {
 
   replaceProgramDocuments(documents: ProgramDocument[]) {
     this.programDocs = [...documents];
+    if (this.programDocs.length > 0) {
+      this.curriculumSettings.is_deleted = false;
+      this.saveToStorage('curriculumSettings', this.curriculumSettings);
+    }
     this.saveToStorage('programDocs', this.programDocs);
   }
 
   addProgramDocument(data: Omit<ProgramDocument, 'id' | 'uploaded_at'>): ProgramDocument {
+    this.curriculumSettings.is_deleted = false;
+    this.saveToStorage('curriculumSettings', this.curriculumSettings);
     const newDoc: ProgramDocument = {
       ...data,
       id: `doc-prog-${Date.now()}`,
@@ -812,6 +817,10 @@ class DataStore {
     const prevLen = this.programDocs.length;
     this.programDocs = this.programDocs.filter(d => d.id !== id);
     if (this.programDocs.length !== prevLen) {
+      if (this.programDocs.length === 0) {
+        this.curriculumSettings.is_deleted = true;
+        this.saveToStorage('curriculumSettings', this.curriculumSettings);
+      }
       this.saveToStorage('programDocs', this.programDocs);
       return true;
     }
