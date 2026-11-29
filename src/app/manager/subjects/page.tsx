@@ -86,7 +86,7 @@ export default function ManagerSubjectsPage() {
       setCourses(c);
       const d = db.getDepartments();
       setDepartments(d);
-      const fac = db.getProfiles().filter(p => p.role === 'faculty');
+      const fac = db.getProfiles().filter(p => p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager');
       setFacultyList(fac);
       setIsCurriculumActive(db.isCurriculumActive());
       const docs = db.getProgramDocuments();
@@ -105,7 +105,7 @@ export default function ManagerSubjectsPage() {
     const d = db.getDepartments();
     setDepartments(d);
     if (d.length > 0 && !deptId) setDeptId(d[0].id);
-    const fac = db.getProfiles().filter(p => p.role === 'faculty');
+    const fac = db.getProfiles().filter(p => p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager');
     setFacultyList(fac);
     setIsCurriculumActive(db.isCurriculumActive());
     const docs = db.getProgramDocuments();

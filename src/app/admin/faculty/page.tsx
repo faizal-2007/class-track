@@ -31,7 +31,9 @@ export default function AdminFacultyPage() {
 
   useEffect(() => {
     const refresh = () => {
-      const profiles = db.getProfiles().filter(p => p.role === 'faculty');
+      const profiles = db.getProfiles().filter(p => 
+        p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
+      );
       setFaculty(profiles);
       const depts = db.getDepartments();
       setDepartments(depts);
@@ -57,7 +59,9 @@ export default function AdminFacultyPage() {
       phone,
     });
 
-    setFaculty(db.getProfiles().filter(p => p.role === 'faculty'));
+    setFaculty(db.getProfiles().filter(p => 
+      p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
+    ));
     setShowAddModal(false);
     setFullName('');
     setEmail('');
@@ -125,8 +129,19 @@ export default function AdminFacultyPage() {
                 <span className="font-mono text-xs font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
                   {f.usn_faculty_id}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  <CheckCircle className="w-3 h-3" /> Approved
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  f.role === 'hod' || f.role === 'sub_admin'
+                    ? 'text-purple-800 bg-purple-100'
+                    : f.role === 'program_manager'
+                    ? 'text-amber-800 bg-amber-100'
+                    : 'text-emerald-800 bg-emerald-100'
+                }`}>
+                  <CheckCircle className="w-3 h-3" />
+                  {f.role === 'hod' || f.role === 'sub_admin'
+                    ? 'HOD & Faculty'
+                    : f.role === 'program_manager'
+                    ? 'Program Mgr & Faculty'
+                    : 'Faculty Staff'}
                 </span>
               </div>
 

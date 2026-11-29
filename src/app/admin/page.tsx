@@ -31,7 +31,7 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const refresh = () => {
       const profiles = db.getProfiles();
-      setFacultyCount(profiles.filter(p => p.role === 'faculty').length);
+      setFacultyCount(profiles.filter(p => p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager').length);
       setStudentCount(profiles.filter(p => p.role === 'student').length);
       setDeptCount(db.getDepartments().length);
       setTotalRecords(db.getAttendanceRecords().length);
