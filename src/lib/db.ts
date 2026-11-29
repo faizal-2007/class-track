@@ -108,6 +108,10 @@ class DataStore {
   }
 
   // --- Remote Supabase Database Synchronization ---
+  async syncWithSupabase(): Promise<boolean> {
+    return this.syncWithDatabase();
+  }
+
   async syncWithDatabase(): Promise<boolean> {
     if (!this.isClient() || this.isSyncing) return false;
     this.isSyncing = true;
@@ -134,20 +138,55 @@ class DataStore {
         }
 
         if (Array.isArray(d.profiles) && d.profiles.length > 0) {
-          // Merge remote profiles with existing credentials
+          const remoteEmails = new Set(d.profiles.map((p: Profile) => p.email.toLowerCase()));
+          const remoteIds = new Set(d.profiles.map((p: Profile) => p.id));
           const existingMap = new Map(this.profiles.map(p => [p.id, p]));
-          this.profiles = d.profiles.map((p: Profile) => {
-            const existing = existingMap.get(p.id);
+
+          const merged: Profile[] = d.profiles.map((p: Profile) => {
+            const existing = existingMap.get(p.id) || this.profiles.find(ep => ep.email.toLowerCase() === p.email.toLowerCase());
+            let deptIds = p.department_ids;
+            if (!deptIds && p.avatar_url && p.avatar_url.startsWith('dept_ids:')) {
+              try {
+                deptIds = JSON.parse(p.avatar_url.replace('dept_ids:', ''));
+              } catch {}
+            }
             return {
               ...p,
               password: existing?.password || p.usn_faculty_id || 'Yenepoya@2025',
+              department_ids: deptIds || existing?.department_ids,
             };
           });
+
+          // Retain any locally enlisted profiles that haven't landed on remote yet
+          for (const localP of this.profiles) {
+            if (!remoteIds.has(localP.id) && !remoteEmails.has(localP.email.toLowerCase())) {
+              merged.push(localP);
+              // Proactively push to remote Supabase in background
+              this.dispatchMutation('insert', 'profiles', {
+                id: localP.id,
+                email: localP.email,
+                full_name: localP.full_name,
+                role: localP.role,
+                usn_faculty_id: localP.usn_faculty_id || null,
+                department_id: localP.department_id || null,
+                phone: localP.phone || null,
+              });
+            }
+          }
+
+          this.profiles = merged;
           this.saveToStorage('profiles', this.profiles);
         }
 
         if (Array.isArray(d.programDocs)) {
-          this.programDocs = d.programDocs;
+          this.programDocs = d.programDocs.map((doc: any) => {
+            let fileUrl = doc.file_url;
+            if (!fileUrl || fileUrl.includes('supabase.co/storage')) {
+              const target = doc.file_name || 'CSE_Program_Structure_25-26.pdf';
+              fileUrl = `/api/documents/serve?file=${encodeURIComponent(target)}`;
+            }
+            return { ...doc, file_url: fileUrl };
+          });
           if (this.programDocs.length === 0) {
             this.curriculumSettings.is_deleted = true;
           } else {
@@ -280,6 +319,10 @@ class DataStore {
     this.saveToStorage('profiles', this.profiles);
 
     // Persist to remote Supabase profiles table
+    const avatarUrl = newProfile.department_ids?.length
+      ? `dept_ids:${JSON.stringify(newProfile.department_ids)}`
+      : newProfile.avatar_url || null;
+
     this.dispatchMutation('insert', 'profiles', {
       id: newId,
       email: newProfile.email,
@@ -288,6 +331,7 @@ class DataStore {
       usn_faculty_id: newProfile.usn_faculty_id || null,
       department_id: newProfile.department_id || null,
       phone: newProfile.phone || null,
+      avatar_url: avatarUrl,
     });
 
     return newProfile;
@@ -1102,7 +1146,14 @@ class DataStore {
 
   // --- Program Structure Documents (PDFs) ---
   getProgramDocuments(): ProgramDocument[] {
-    return [...this.programDocs];
+    return this.programDocs.map(doc => {
+      let fileUrl = doc.file_url;
+      if (!fileUrl || fileUrl.includes('supabase.co/storage')) {
+        const target = doc.file_name || 'CSE_Program_Structure_25-26.pdf';
+        fileUrl = `/api/documents/serve?file=${encodeURIComponent(target)}`;
+      }
+      return { ...doc, file_url: fileUrl };
+    });
   }
 
   clearProgramDocuments() {

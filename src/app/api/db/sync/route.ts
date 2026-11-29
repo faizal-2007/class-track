@@ -42,13 +42,8 @@ export async function GET() {
         ? `${(fileSizeKb / 1024).toFixed(1)} MB`
         : `${fileSizeKb} KB`;
 
-      let fileUrl = doc.storage_path;
-      if (!fileUrl.startsWith('http') && !fileUrl.startsWith('/')) {
-        const { data: pubData } = supabaseAdmin!.storage
-          .from('classtrack-program-structures')
-          .getPublicUrl(doc.storage_path);
-        fileUrl = pubData?.publicUrl || doc.storage_path;
-      }
+      const targetFile = doc.storage_path || doc.file_name || 'CSE_Program_Structure_25-26.pdf';
+      const fileUrl = `/api/documents/serve?file=${encodeURIComponent(targetFile)}`;
 
       return {
         id: doc.id,

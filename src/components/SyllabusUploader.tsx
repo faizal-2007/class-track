@@ -64,52 +64,28 @@ export default function SyllabusUploader({ onSaved, className = '' }: SyllabusUp
     setIsParsing(true);
     setError(null);
     setSuccessMessage(null);
-    setParseStatus('Analyzing syllabus document and extracting courses...');
+    setParseStatus('Extracting semesters, course codes, and titles...');
 
     const formData = new FormData();
     formData.append('file', targetFile);
 
     try {
-      let extractedData: SyllabusCourseRow[] = [];
-
-      // Step 1: Attempt Supabase Edge Function invocation if available
-      if (supabase) {
-        try {
-          const { data, error: functionError } = await supabase.functions.invoke('parse-syllabus', {
-            body: formData,
-          });
-
-          if (!functionError && data?.success && Array.isArray(data.courses) && data.courses.length > 0) {
-            extractedData = data.courses;
-          }
-        } catch {
-          // fallback to server route below
-        }
+      const res = await fetch('/api/syllabus/parse', {
+        method: 'POST',
+        body: formData,
+      });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.courses) && json.courses.length > 0) {
+        setCourses(json.courses);
+        setSuccessMessage(`Successfully extracted ${json.courses.length} courses! Review and edit them below before saving.`);
+      } else {
+        throw new Error(json.error || 'Could not extract course rows from this document. You can add courses manually below.');
       }
-
-      // Step 2: Next.js API route /api/syllabus/parse (supports AI & native extraction)
-      if (extractedData.length === 0) {
-        setParseStatus('Extracting semesters, course codes, and titles...');
-        const res = await fetch('/api/syllabus/parse', {
-          method: 'POST',
-          body: formData,
-        });
-        const json = await res.json();
-        if (json.success && Array.isArray(json.courses)) {
-          extractedData = json.courses;
-        } else {
-          throw new Error(json.error || 'Failed to extract courses from PDF.');
-        }
-      }
-
-      if (extractedData.length === 0) {
-        throw new Error('No courses were detected in the provided PDF.');
-      }
-
-      setCourses(extractedData);
-      setSuccessMessage(`Successfully extracted ${extractedData.length} courses! Review and edit them below before saving.`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to analyze syllabus document.';
+      let msg = err instanceof Error ? err.message : 'Failed to analyze syllabus document.';
+      if (msg.toLowerCase().includes('gemini') || msg.toLowerCase().includes('api_key')) {
+        msg = 'Could not extract course rows from this document. You can add courses manually below using "+ Add Course".';
+      }
       setError(msg);
     } finally {
       setIsParsing(false);

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { useAuth } from '@/context/AuthContext';
 import { Profile, Department } from '@/types';
 import {
   ArrowLeft,
@@ -25,6 +26,9 @@ import {
 } from 'lucide-react';
 
 export default function AdminFacultyPage() {
+  const { user, role: currentRole } = useAuth();
+  const isHOD = currentRole === 'hod' || currentRole === 'sub_admin' || user?.role === 'hod' || user?.role === 'sub_admin';
+
   const [faculty, setFaculty] = useState<Profile[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,9 +59,24 @@ export default function AdminFacultyPage() {
   const [editError, setEditError] = useState<string | null>(null);
 
   const refresh = () => {
-    const profiles = db.getProfiles().filter(p =>
-      p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
-    );
+    let profiles = db.getProfiles();
+    if (isHOD) {
+      // HOD Hierarchy: hod and deans should NOT be there in the faculty list, other than that everything should be there
+      profiles = profiles.filter(p =>
+        p.role !== 'dean' &&
+        p.role !== 'admin' &&
+        p.role !== 'hod' &&
+        p.role !== 'sub_admin' &&
+        p.role !== 'student'
+      );
+    } else {
+      // Dean Hierarchy: Dean sees HOD, Program Manager, and all Faculty Staff (excludes Dean themselves)
+      profiles = profiles.filter(p =>
+        p.role !== 'dean' &&
+        p.role !== 'admin' &&
+        p.role !== 'student'
+      );
+    }
     setFaculty(profiles);
     const depts = db.getDepartments();
     setDepartments(depts);
@@ -67,8 +86,9 @@ export default function AdminFacultyPage() {
   useEffect(() => {
     refresh();
     window.addEventListener('classtrack_data_synced', refresh);
+    void db.syncWithSupabase();
     return () => window.removeEventListener('classtrack_data_synced', refresh);
-  }, []);
+  }, [currentRole, user]);
 
   const handleAddFaculty = (e: React.FormEvent) => {
     e.preventDefault();
@@ -242,7 +262,7 @@ export default function AdminFacultyPage() {
           >
             <option value="all">All Roles</option>
             <option value="faculty">Faculty Staff</option>
-            <option value="hod">HOD</option>
+            {!isHOD && <option value="hod">HOD</option>}
             <option value="program_manager">Program Manager</option>
           </select>
 
@@ -668,7 +688,7 @@ export default function AdminFacultyPage() {
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
                   >
                     <option value="faculty">Faculty Staff</option>
-                    <option value="hod">HOD (Department Head)</option>
+                    {!isHOD && <option value="hod">HOD (Department Head)</option>}
                     <option value="program_manager">Program Manager</option>
                   </select>
                 </div>

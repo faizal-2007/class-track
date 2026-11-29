@@ -50,10 +50,22 @@ export default function ManagerFacultyPage() {
 
   useEffect(() => {
     loadData();
+    window.addEventListener('classtrack_data_synced', loadData);
+    void db.syncWithSupabase();
+    return () => window.removeEventListener('classtrack_data_synced', loadData);
   }, []);
 
   const loadData = () => {
-    const profiles = db.getProfiles().filter(p => p.role === 'faculty');
+    // Hierarchy rule: If the program manager logins, dean, hod, and program manager should NOT be there in the faculty list;
+    // other than that everything should be there (all teaching faculty staff).
+    const profiles = db.getProfiles().filter(p =>
+      p.role !== 'dean' &&
+      p.role !== 'admin' &&
+      p.role !== 'hod' &&
+      p.role !== 'sub_admin' &&
+      p.role !== 'program_manager' &&
+      p.role !== 'student'
+    );
     setFaculty(profiles);
     const depts = db.getDepartments();
     setDepartments(depts);

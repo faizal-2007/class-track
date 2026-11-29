@@ -36,8 +36,40 @@ export async function POST(req: NextRequest) {
     const tableRef = supabaseAdmin.from(table);
 
     if (action === 'insert') {
+      if (table === 'profiles' && data?.email) {
+        // Ensure user exists in auth.users first to satisfy foreign key constraint profiles_id_fkey
+        try {
+          const { data: newUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
+            email: data.email,
+            password: data.password || data.usn_faculty_id || 'Yenepoya@2025',
+            email_confirm: true,
+            user_metadata: { full_name: data.full_name, role: data.role },
+          });
+          if (newUser?.user) {
+            data.id = newUser.user.id;
+          } else if (authError) {
+            const { data: usersList } = await supabaseAdmin.auth.admin.listUsers();
+            const existing = usersList?.users?.find(
+              (u) => u.email?.toLowerCase() === data.email?.toLowerCase()
+            );
+            if (existing) {
+              data.id = existing.id;
+            }
+          }
+        } catch (authErr) {
+          console.warn('Auth user provisioning notice:', authErr);
+        }
+      }
+
       const { data: result, error } = await tableRef.insert(data).select();
       if (error) {
+        if (error.code === '23505') {
+          // Record already exists; update it instead
+          const { data: upResult, error: upError } = await tableRef.update(data).eq('email', data.email).select();
+          if (!upError) {
+            return NextResponse.json({ success: true, data: upResult });
+          }
+        }
         console.error(`Supabase INSERT ${table} error:`, error);
         return NextResponse.json({ success: false, error: error.message }, { status: 400 });
       }

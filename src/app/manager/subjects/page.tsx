@@ -424,23 +424,33 @@ export default function ManagerSubjectsPage() {
                     By {doc.uploaded_by_name}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <a
-                      href={doc.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>View PDF</span>
-                    </a>
-                    <a
-                      href={doc.file_url}
-                      download={doc.file_name}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </a>
+                    {(() => {
+                      const viewUrl = doc.file_url && !doc.file_url.includes('supabase.co/storage')
+                        ? doc.file_url
+                        : `/api/documents/serve?file=${encodeURIComponent(doc.file_name || 'CSE_Program_Structure_25-26.pdf')}`;
+                      const downloadUrl = viewUrl.includes('?') ? `${viewUrl}&download=true` : `${viewUrl}?download=true`;
+                      return (
+                        <>
+                          <a
+                            href={viewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View PDF</span>
+                          </a>
+                          <a
+                            href={downloadUrl}
+                            download={doc.file_name}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download</span>
+                          </a>
+                        </>
+                      );
+                    })()}
                     <button
                       onClick={() => handleDeleteDoc(doc.id, doc.title)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"

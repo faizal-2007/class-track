@@ -40,12 +40,18 @@ export async function POST(req: NextRequest) {
     const localFilePath = path.join(uploadDir, storagePath);
     await fs.writeFile(localFilePath, buffer);
 
-    let publicFileUrl = `/documents/${storagePath}`;
+    let publicFileUrl = `/api/documents/serve?file=${encodeURIComponent(storagePath)}`;
     let insertedDocId = crypto.randomUUID();
 
     // Persist to Supabase Storage and database table if configured
     if (isServerSupabaseConfigured && supabaseAdmin) {
       try {
+        try {
+          await supabaseAdmin.storage.createBucket('classtrack-program-structures', { public: true });
+        } catch {
+          // bucket may already exist
+        }
+
         const { data: uploadRes, error: uploadErr } = await supabaseAdmin.storage
           .from('classtrack-program-structures')
           .upload(storagePath, buffer, {
@@ -53,14 +59,7 @@ export async function POST(req: NextRequest) {
             upsert: true,
           });
 
-        if (!uploadErr && uploadRes) {
-          const { data: pubData } = supabaseAdmin.storage
-            .from('classtrack-program-structures')
-            .getPublicUrl(storagePath);
-          if (pubData?.publicUrl) {
-            publicFileUrl = pubData.publicUrl;
-          }
-        } else if (uploadErr) {
+        if (uploadErr) {
           console.warn('Supabase storage upload warning:', uploadErr.message);
         }
 
