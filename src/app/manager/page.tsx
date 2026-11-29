@@ -29,6 +29,7 @@ export default function ProgramManagerDashboard() {
   const [coursesCount, setCoursesCount] = useState(0);
   const [assignedCount, setAssignedCount] = useState(0);
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
+  const [isCurriculumActive, setIsCurriculumActive] = useState(true);
 
   useEffect(() => {
     const profiles = db.getProfiles();
@@ -37,6 +38,7 @@ export default function ProgramManagerDashboard() {
     const crs = db.getCourses();
     setCoursesCount(crs.length);
     setAssignedCount(crs.filter(c => c.assigned_faculty_id).length);
+    setIsCurriculumActive(db.isCurriculumActive());
     setProgramDocs(db.getProgramDocuments());
   }, []);
 
@@ -129,7 +131,7 @@ export default function ProgramManagerDashboard() {
       </div>
 
       {/* Program Structure PDF Live Banner */}
-      {programDocs.length > 0 && (
+      {isCurriculumActive && programDocs.length > 0 && (
         <div className="bg-gradient-to-r from-blue-50 to-emerald-50/40 p-4 rounded-2xl border border-blue-200/60 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-white text-[#1e3a8a] shadow-xs border border-blue-100">

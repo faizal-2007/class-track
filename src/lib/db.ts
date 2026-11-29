@@ -342,8 +342,46 @@ class DataStore {
     return { ...this.curriculumSettings };
   }
 
+  isCurriculumActive(): boolean {
+    return !this.curriculumSettings.is_deleted;
+  }
+
   updateCurriculumSettings(updates: Partial<CurriculumSettings>): CurriculumSettings {
     this.curriculumSettings = { ...this.curriculumSettings, ...updates };
+    this.saveToStorage('curriculumSettings', this.curriculumSettings);
+    return { ...this.curriculumSettings };
+  }
+
+  deleteCurriculum(options?: { purgeDocuments?: boolean; purgeCourses?: boolean }): CurriculumSettings {
+    this.curriculumSettings = {
+      ...this.curriculumSettings,
+      is_deleted: true,
+      deleted_at: new Date().toISOString(),
+      deleted_by: 'Dr. R. G. D\'Souza (Dean)',
+    };
+    this.saveToStorage('curriculumSettings', this.curriculumSettings);
+
+    if (options?.purgeDocuments) {
+      this.programDocs = [];
+      this.saveToStorage('programDocs', this.programDocs);
+    }
+
+    if (options?.purgeCourses) {
+      this.courses = [];
+      this.saveToStorage('courses', this.courses);
+    }
+
+    return { ...this.curriculumSettings };
+  }
+
+  restoreCurriculum(params?: Partial<CurriculumSettings>): CurriculumSettings {
+    this.curriculumSettings = {
+      ...this.curriculumSettings,
+      is_deleted: false,
+      deleted_at: undefined,
+      deleted_by: undefined,
+      ...params,
+    };
     this.saveToStorage('curriculumSettings', this.curriculumSettings);
     return { ...this.curriculumSettings };
   }
@@ -727,8 +765,21 @@ class DataStore {
   }
 
   // --- Program Structure Documents (PDFs) ---
-  getProgramDocuments(): ProgramDocument[] {
+  getProgramDocuments(includeDeleted = false): ProgramDocument[] {
+    if (!includeDeleted && this.curriculumSettings.is_deleted) {
+      return [];
+    }
     return [...this.programDocs];
+  }
+
+  clearProgramDocuments() {
+    this.programDocs = [];
+    this.saveToStorage('programDocs', this.programDocs);
+  }
+
+  clearCourses() {
+    this.courses = [];
+    this.saveToStorage('courses', this.courses);
   }
 
   replaceCourses(courses: Course[]) {

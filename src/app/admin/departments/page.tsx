@@ -20,7 +20,9 @@ import {
   Download,
   X,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  AlertTriangle,
+  RotateCcw
 } from 'lucide-react';
 
 export default function AdminDepartmentsPage() {
@@ -39,6 +41,11 @@ export default function AdminDepartmentsPage() {
   const [editPartnerName, setEditPartnerName] = useState('');
   const [editOfferingsDesc, setEditOfferingsDesc] = useState('');
   const [editAcademicYear, setEditAcademicYear] = useState('');
+
+  // Delete Curriculum Modal (Dean control)
+  const [showDeleteCurriculumModal, setShowDeleteCurriculumModal] = useState(false);
+  const [purgeDocsOnDelete, setPurgeDocsOnDelete] = useState(true);
+  const [purgeCoursesOnDelete, setPurgeCoursesOnDelete] = useState(false);
 
   // Department modal (Add / Edit)
   const [showDeptModal, setShowDeptModal] = useState(false);
@@ -93,24 +100,40 @@ export default function AdminDepartmentsPage() {
 
   // --- Curriculum Settings (Dean Authority) ---
   const handleOpenCurriculumModal = () => {
-    setEditPartnerName(curriculumSettings.partner_name);
+    setEditPartnerName(curriculumSettings.partner_name || 'Proxima');
     setEditOfferingsDesc(
       curriculumSettings.offerings_description || 
       (departments.length > 0 ? departments.map(d => d.code).join(' and ') : 'B.Tech Programs')
     );
-    setEditAcademicYear(curriculumSettings.academic_year);
+    setEditAcademicYear(curriculumSettings.academic_year || '2025-26');
     setShowCurriculumModal(true);
   };
 
   const handleSaveCurriculumSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    const updated = db.updateCurriculumSettings({
+    const updated = db.restoreCurriculum({
       partner_name: editPartnerName.trim() || 'Institutional',
       offerings_description: editOfferingsDesc.trim() || (departments.map(d => d.code).join(' and ') || 'B.Tech Programs'),
       academic_year: editAcademicYear.trim() || '2025-26',
     });
     setCurriculumSettings(updated);
     setShowCurriculumModal(false);
+  };
+
+  const handleConfirmDeleteCurriculum = () => {
+    const updated = db.deleteCurriculum({
+      purgeDocuments: purgeDocsOnDelete,
+      purgeCourses: purgeCoursesOnDelete,
+    });
+    setCurriculumSettings(updated);
+    loadAllData();
+    setShowDeleteCurriculumModal(false);
+  };
+
+  const handleRestoreCurriculum = () => {
+    const updated = db.restoreCurriculum();
+    setCurriculumSettings(updated);
+    loadAllData();
   };
 
   // --- Department Handlers ---
@@ -326,51 +349,98 @@ export default function AdminDepartmentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Dynamic Institutional Curriculum Banner (Editable by Dean) */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-white border border-blue-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="px-3 py-1 rounded-lg text-xs font-black bg-[#1e3a8a] text-white shadow-xs">
-            EduTech Partner: {curriculumSettings.partner_name}
-          </span>
-          <p className="text-xs text-gray-700">
-            Curriculum Offerings: <strong>{dynamicOfferingsText}</strong>
-          </p>
-          <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-200">
-            {departments.length} Active {departments.length === 1 ? 'Program' : 'Programs'}
-          </span>
+      {/* Dynamic Institutional Curriculum Banner (Editable & Deletable by Dean) */}
+      {curriculumSettings.is_deleted ? (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-red-50 via-amber-50/60 to-white border border-red-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-red-100 text-red-700 shrink-0">
+              <AlertTriangle className="w-5 h-5 text-red-600" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-600 text-white shadow-xs">
+                  Curriculum Status: Inactive / Deleted
+                </span>
+                <span className="text-xs font-semibold text-gray-500">
+                  Removed from Everyone&apos;s View
+                </span>
+              </div>
+              <p className="text-xs text-gray-700 mt-1">
+                The institutional curriculum scheme, partner branding, and program structure roadmaps are currently hidden from faculty, students, and program managers.
+              </p>
+              {curriculumSettings.deleted_at && (
+                <p className="text-[10px] text-gray-400 mt-0.5">
+                  Deleted by {curriculumSettings.deleted_by || 'Dean Dr. R. G. D\'Souza'} on {new Date(curriculumSettings.deleted_at).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleRestoreCurriculum}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1e3a8a] text-white hover:bg-blue-900 text-xs font-bold transition-all shadow-xs"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Restore / Re-publish Curriculum</span>
+            </button>
+          </div>
         </div>
+      ) : (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-white border border-blue-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="px-3 py-1 rounded-lg text-xs font-black bg-[#1e3a8a] text-white shadow-xs">
+              EduTech Partner: {curriculumSettings.partner_name}
+            </span>
+            <p className="text-xs text-gray-700">
+              Curriculum Offerings: <strong>{dynamicOfferingsText}</strong>
+            </p>
+            <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              {departments.length} Active {departments.length === 1 ? 'Program' : 'Programs'}
+            </span>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleOpenCurriculumModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#1e3a8a] border border-blue-200 hover:bg-blue-50 text-xs font-bold transition-all shadow-xs"
-            title="Edit curriculum settings and partner details"
-          >
-            <Settings className="w-3.5 h-3.5 text-[#1e3a8a]" />
-            <span>Edit Curriculum</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleOpenCurriculumModal}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#1e3a8a] border border-blue-200 hover:bg-blue-50 text-xs font-bold transition-all shadow-xs"
+              title="Edit curriculum settings and partner details"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#1e3a8a]" />
+              <span>Edit Curriculum</span>
+            </button>
 
-          <button
-            onClick={() => {
-              setUploadError('');
-              setSelectedFile(null);
-              setShowPdfModal(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white hover:bg-blue-900 text-xs font-bold transition-all shadow-xs"
-          >
-            <UploadCloud className="w-3.5 h-3.5" />
-            <span>Upload Scheme PDF</span>
-          </button>
+            <button
+              onClick={() => {
+                setUploadError('');
+                setSelectedFile(null);
+                setShowPdfModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white hover:bg-blue-900 text-xs font-bold transition-all shadow-xs"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Upload Scheme PDF</span>
+            </button>
 
-          <Link
-            href="/manager/subjects"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#92d40e] text-black hover:bg-[#85c20c] text-xs font-extrabold transition-all shadow-xs"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Curriculum Manager</span>
-          </Link>
+            <Link
+              href="/manager/subjects"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#92d40e] text-black hover:bg-[#85c20c] text-xs font-extrabold transition-all shadow-xs"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Curriculum Manager</span>
+            </Link>
+
+            <button
+              onClick={() => setShowDeleteCurriculumModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-red-600 border border-red-200 hover:bg-red-50 text-xs font-bold transition-all shadow-xs"
+              title="Delete curriculum offerings from everyone's view"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-red-600" />
+              <span>Delete Curriculum</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Program Structure PDF Summary Bar if active */}
       {programDocs.length > 0 && (
@@ -687,22 +757,107 @@ export default function AdminDepartmentsPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+              <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setShowCurriculumModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                  onClick={() => {
+                    setShowCurriculumModal(false);
+                    setShowDeleteCurriculumModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-700 py-2 px-1"
                 >
-                  Cancel
+                  <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                  <span>Delete Curriculum</span>
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs"
-                >
-                  Save Curriculum Changes
-                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCurriculumModal(false)}
+                    className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs"
+                  >
+                    Save &amp; Publish Changes
+                  </button>
+                </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Curriculum Confirmation Modal (Dean Supreme Authority) */}
+      {showDeleteCurriculumModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-red-200">
+            <div className="flex items-start gap-3 pb-3 border-b border-gray-100">
+              <div className="p-2.5 bg-red-100 text-red-600 rounded-xl shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900">
+                  Delete Institutional Curriculum?
+                </h3>
+                <p className="text-[11px] text-gray-500">
+                  Dean Executive Decision
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <p className="text-xs text-gray-700 leading-relaxed">
+                Deleting the curriculum will <strong>immediately remove it from everyone&apos;s view</strong>. Faculty, students, and program managers will no longer see the partner branding, curriculum offerings, or program structure scheme PDFs.
+              </p>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer font-medium text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={purgeDocsOnDelete}
+                    onChange={(e) => setPurgeDocsOnDelete(e.target.checked)}
+                    className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                  />
+                  <span>Delete uploaded Program Structure PDF documents</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer font-medium text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={purgeCoursesOnDelete}
+                    onChange={(e) => setPurgeCoursesOnDelete(e.target.checked)}
+                    className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                  />
+                  <span>Also purge all registered courses and subjects</span>
+                </label>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-[11px] text-gray-500">
+                💡 <strong>Restore at any time:</strong> You can re-enable, reconfigure, or publish a new curriculum at any time with a single click from this Dean console.
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setShowDeleteCurriculumModal(false)}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteCurriculum}
+                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-xs flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Yes, Delete Curriculum</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

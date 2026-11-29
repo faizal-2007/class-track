@@ -26,9 +26,11 @@ export default function FacultyDashboard() {
   const [activeSessionsMap, setActiveSessionsMap] = useState<Record<string, AttendanceSession | null>>({});
   const [todayString, setTodayString] = useState('Today');
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
+  const [isCurriculumActive, setIsCurriculumActive] = useState(true);
 
   useEffect(() => {
     setTodayString(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' }));
+    setIsCurriculumActive(db.isCurriculumActive());
     setProgramDocs(db.getProgramDocuments());
     if (user) {
       const facClasses = db.getClasses(user.id);
@@ -62,7 +64,7 @@ export default function FacultyDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {programDocs.length > 0 && (
+          {isCurriculumActive && programDocs.length > 0 && (
             <a
               href={programDocs[0].file_url}
               target="_blank"

@@ -1,10 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/context/AuthContext';
 import { usePathname } from 'next/navigation';
+import { db } from '@/lib/db';
+import { CurriculumSettings } from '@/types';
 import { 
   LogOut, 
   User, 
@@ -21,6 +23,11 @@ import {
 export default function Navbar() {
   const { user, role, logout } = useAuth();
   const pathname = usePathname();
+  const [curriculumSettings, setCurriculumSettings] = useState<CurriculumSettings | null>(null);
+
+  useEffect(() => {
+    setCurriculumSettings(db.getCurriculumSettings());
+  }, [pathname]);
 
   const getNavLinks = () => {
     if (role === 'admin' || role === 'dean' || role === 'sub_admin') {
@@ -72,12 +79,19 @@ export default function Navbar() {
       <div className="bg-[#1e3a8a] text-white text-[11px] px-4 py-1.5 flex justify-between items-center tracking-wide font-medium">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#92d40e] animate-pulse"></span>
-          <span>Yenepoya School of Engineering &amp; Technology <span className="text-[#92d40e] font-bold">× Proxima</span> — Academic Attendance Portal</span>
+          <span>
+            Yenepoya School of Engineering &amp; Technology
+            {!curriculumSettings?.is_deleted && curriculumSettings?.partner_name && (
+              <span className="text-[#92d40e] font-bold"> × {curriculumSettings.partner_name}</span>
+            )} — Academic Attendance Portal
+          </span>
         </div>
         <div className="hidden sm:flex items-center gap-2.5 text-[11px] text-blue-100">
           <span>Yenepoya (Deemed to be University)</span>
           <span>•</span>
-          <span className="text-[#92d40e] font-semibold">Academic Term 2025–26</span>
+          <span className="text-[#92d40e] font-semibold">
+            {curriculumSettings?.academic_year ? `Academic Term ${curriculumSettings.academic_year}` : 'Academic Term 2025–26'}
+          </span>
         </div>
       </div>
 
@@ -103,9 +117,15 @@ export default function Navbar() {
                   Live
                 </span>
               </span>
-              <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
-                EduTech Partner: <strong className="text-[#1e3a8a]">Proxima</strong>
-              </p>
+              {!curriculumSettings?.is_deleted && curriculumSettings?.partner_name ? (
+                <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
+                  EduTech Partner: <strong className="text-[#1e3a8a]">{curriculumSettings.partner_name}</strong>
+                </p>
+              ) : (
+                <p className="text-[10px] text-gray-500 font-medium">
+                  Official Institutional Portal
+                </p>
+              )}
             </div>
           </Link>
 

@@ -25,6 +25,9 @@ export interface CurriculumSettings {
   partner_name: string;
   offerings_description: string;
   academic_year: string;
+  is_deleted?: boolean;
+  deleted_at?: string;
+  deleted_by?: string;
 }
 
 export interface Course {

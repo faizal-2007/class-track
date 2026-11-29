@@ -26,9 +26,11 @@ export default function StudentDashboard() {
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [dateDisplay, setDateDisplay] = useState('Today');
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
+  const [isCurriculumActive, setIsCurriculumActive] = useState(true);
 
   useEffect(() => {
     setDateDisplay(new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
+    setIsCurriculumActive(db.isCurriculumActive());
     setProgramDocs(db.getProgramDocuments());
     if (user && user.role === 'student') {
       const studentStats = db.getStudentStats(user.id);
@@ -61,7 +63,7 @@ export default function StudentDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {programDocs.length > 0 && (
+          {isCurriculumActive && programDocs.length > 0 && (
             <a
               href={programDocs[0].file_url}
               target="_blank"

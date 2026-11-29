@@ -21,7 +21,8 @@ import {
   Eye,
   FileCheck,
   X,
-  AlertCircle
+  AlertCircle,
+  AlertTriangle
 } from 'lucide-react';
 
 type ImportedSubject = {
@@ -39,6 +40,7 @@ export default function ManagerSubjectsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [facultyList, setFacultyList] = useState<Profile[]>([]);
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
+  const [isCurriculumActive, setIsCurriculumActive] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('all');
   const [selectedSemesterFilter, setSelectedSemesterFilter] = useState('all');
@@ -139,6 +141,7 @@ export default function ManagerSubjectsPage() {
     if (d.length > 0 && !deptId) setDeptId(d[0].id);
     const fac = db.getProfiles().filter(p => p.role === 'faculty');
     setFacultyList(fac);
+    setIsCurriculumActive(db.isCurriculumActive());
     const docs = db.getProgramDocuments();
     setProgramDocs(docs);
   };
@@ -398,115 +401,149 @@ export default function ManagerSubjectsPage() {
         </div>
       </div>
 
-      {/* Official Program Structure Documents (PDF) Section */}
-      <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-50 text-[#1e3a8a] rounded-xl border border-blue-100">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-gray-900">
-                  Official Program Structure &amp; Scheme of Teaching (PDF)
-                </h2>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {programDocs.length} Active {programDocs.length === 1 ? 'Scheme' : 'Schemes'}
-                </span>
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Official curriculum roadmap uploaded by Program Manager (Mr. Yashwin V Shettighar) for Yenepoya &amp; Proxima cohorts.
-              </p>
-            </div>
+      {/* Inactive Curriculum Warning if deleted by Dean */}
+      {!isCurriculumActive && (
+        <div className="bg-gradient-to-r from-red-50 via-amber-50 to-white border border-red-200 rounded-2xl p-4 flex items-start gap-3 shadow-xs">
+          <div className="p-2 rounded-xl bg-red-100 text-red-700 shrink-0 mt-0.5">
+            <AlertTriangle className="w-5 h-5 text-red-600" />
           </div>
-
-          <button
-            onClick={() => {
-              setUploadError('');
-              setSelectedFile(null);
-              setShowUploadModal(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition-colors"
-          >
-            <UploadCloud className="w-3.5 h-3.5 text-[#1e3a8a]" />
-            <span>Upload New Version</span>
-          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-red-600 text-white">
+                Curriculum Inactive / Deleted by Dean
+              </span>
+              <span className="text-xs font-semibold text-gray-500">
+                Hidden from Faculty &amp; Students
+              </span>
+            </div>
+            <p className="text-xs text-gray-700 mt-1">
+              The institutional curriculum offerings, partner details, and program structure roadmaps were removed by executive leadership (Dr. R. G. D&apos;Souza). They will remain hidden from everyone until re-published.
+            </p>
+          </div>
         </div>
+      )}
 
-        {/* Document Cards */}
-        <div className="grid md:grid-cols-2 gap-4 mt-4">
-          {programDocs.map((doc) => (
-            <div
-              key={doc.id}
-              className="p-4 rounded-xl border border-gray-200 hover:border-[#1e3a8a] bg-gradient-to-br from-white to-gray-50/50 transition-all shadow-xs flex flex-col justify-between"
-            >
+      {/* Official Program Structure Documents (PDF) Section */}
+      {isCurriculumActive && (
+        <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-blue-50 text-[#1e3a8a] rounded-xl border border-blue-100">
+                <FileText className="w-5 h-5" />
+              </div>
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-[#1e3a8a]">
-                      {doc.program === 'ALL' ? 'CSE & AIML' : `B.Tech ${doc.program}`}
-                    </span>
-                    <span className="text-[10px] font-bold text-gray-500">
-                      AY {doc.academic_year}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono text-gray-400 bg-white px-2 py-0.5 rounded border border-gray-100">
-                    {doc.file_size}
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-gray-900">
+                    Official Program Structure &amp; Scheme of Teaching (PDF)
+                  </h2>
+                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {programDocs.length} Active {programDocs.length === 1 ? 'Scheme' : 'Schemes'}
                   </span>
                 </div>
-
-                <h3 className="text-xs font-bold text-gray-900 mt-2 line-clamp-1">
-                  {doc.title}
-                </h3>
-                {doc.description && (
-                  <p className="text-[11px] text-gray-500 mt-1 line-clamp-2 leading-relaxed">
-                    {doc.description}
-                  </p>
-                )}
-
-                <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-600 bg-blue-50/40 p-2 rounded-lg border border-blue-50">
-                  <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-mono text-[10px] truncate">{doc.file_name}</span>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                <div className="text-[10px] text-gray-400">
-                  By {doc.uploaded_by_name}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <a
-                    href={doc.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>View PDF</span>
-                  </a>
-                  <a
-                    href={doc.file_url}
-                    download={doc.file_name}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download</span>
-                  </a>
-                  {programDocs.length > 1 && (
-                    <button
-                      onClick={() => handleDeleteDoc(doc.id, doc.title)}
-                      className="p-1 text-gray-400 hover:text-red-600 rounded-lg transition-colors"
-                      title="Delete document"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Official curriculum roadmap uploaded by Program Manager (Mr. Yashwin V Shettighar) for Yenepoya cohorts.
+                </p>
               </div>
             </div>
-          ))}
+
+            <button
+              onClick={() => {
+                setUploadError('');
+                setSelectedFile(null);
+                setShowUploadModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition-colors"
+            >
+              <UploadCloud className="w-3.5 h-3.5 text-[#1e3a8a]" />
+              <span>Upload New Version</span>
+            </button>
+          </div>
+
+          {/* Document Cards or Empty State */}
+          {programDocs.length === 0 ? (
+            <div className="mt-4 p-8 text-center text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+              <FileText className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+              <p className="font-bold text-xs text-gray-600">No active program structure scheme</p>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Upload an approved curriculum scheme PDF using the button above.
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-4 mt-4">
+              {programDocs.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="p-4 rounded-xl border border-gray-200 hover:border-[#1e3a8a] bg-gradient-to-br from-white to-gray-50/50 transition-all shadow-xs flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-[#1e3a8a]">
+                          {doc.program === 'ALL' ? 'CSE & AIML' : `B.Tech ${doc.program}`}
+                        </span>
+                        <span className="text-[10px] font-bold text-gray-500">
+                          AY {doc.academic_year}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono text-gray-400 bg-white px-2 py-0.5 rounded border border-gray-100">
+                        {doc.file_size}
+                      </span>
+                    </div>
+
+                    <h3 className="text-xs font-bold text-gray-900 mt-2 line-clamp-1">
+                      {doc.title}
+                    </h3>
+                    {doc.description && (
+                      <p className="text-[11px] text-gray-500 mt-1 line-clamp-2 leading-relaxed">
+                        {doc.description}
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-600 bg-blue-50/40 p-2 rounded-lg border border-blue-50">
+                      <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="font-mono text-[10px] truncate">{doc.file_name}</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                    <div className="text-[10px] text-gray-400">
+                      By {doc.uploaded_by_name}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <a
+                        href={doc.file_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View PDF</span>
+                      </a>
+                      <a
+                        href={doc.file_url}
+                        download={doc.file_name}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </a>
+                      {programDocs.length > 1 && (
+                        <button
+                          onClick={() => handleDeleteDoc(doc.id, doc.title)}
+                          className="p-1 text-gray-400 hover:text-red-600 rounded-lg transition-colors"
+                          title="Delete document"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Filter and Search Bar for Subjects */}
       <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] flex flex-col sm:flex-row gap-3 items-center justify-between shadow-xs">
