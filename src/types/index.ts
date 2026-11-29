@@ -21,6 +21,12 @@ export interface Department {
   created_at?: string;
 }
 
+export interface CurriculumSettings {
+  partner_name: string;
+  offerings_description: string;
+  academic_year: string;
+}
+
 export interface Course {
   id: string;
   code: string;
@@ -29,6 +35,8 @@ export interface Course {
   department_code?: string;
   semester?: number;
   credits: number;
+  elective_group?: string;
+  elective_options?: string[];
   assigned_faculty_id?: string;
   assigned_faculty_name?: string;
   created_at?: string;

@@ -3,15 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { isSupabaseConfigured, supabase } from '@/lib/supabaseClient';
+import { useAuth } from '@/context/AuthContext';
 import { Course, Department, Profile, ProgramDocument } from '@/types';
-import { 
-  ArrowLeft, 
-  Plus, 
-  BookOpen, 
-  Edit3, 
-  Trash2, 
-  UserCheck, 
-  Search, 
+import {
+  ArrowLeft,
+  Plus,
+  BookOpen,
+  Edit3,
+  Trash2,
+  UserCheck,
+  Search,
   Layers,
   FileText,
   UploadCloud,
@@ -22,7 +24,17 @@ import {
   AlertCircle
 } from 'lucide-react';
 
+type ImportedSubject = {
+  code: string;
+  name: string;
+  semester: number;
+  electiveGroup?: string;
+  electiveOptions?: string[];
+  included: boolean;
+};
+
 export default function ManagerSubjectsPage() {
+  const { user } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [facultyList, setFacultyList] = useState<Profile[]>([]);
@@ -35,6 +47,7 @@ export default function ManagerSubjectsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showImportReview, setShowImportReview] = useState(false);
 
   // Subject Form states
   const [courseCode, setCourseCode] = useState('');
@@ -50,18 +63,75 @@ export default function ManagerSubjectsPage() {
 
   // PDF Upload states
   const [docTitle, setDocTitle] = useState('B.Tech CSE & AIML Scheme of Teaching & Syllabus');
-  const [docProgram, setDocProgram] = useState<'ALL' | 'CSE' | 'AIML'>('ALL');
+  const [docProgram, setDocProgram] = useState<'ALL' | 'CSE' | 'AIML'>('CSE');
   const [docAcademicYear, setDocAcademicYear] = useState('2025-26');
   const [docDescription, setDocDescription] = useState('Official approved 8-semester curriculum roadmap and course structures.');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [pageError, setPageError] = useState('');
+  const [draftSubjects, setDraftSubjects] = useState<ImportedSubject[]>([]);
+  const [extractionMethod, setExtractionMethod] = useState<'text' | 'ocr'>('text');
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
-  const loadData = () => {
+  const loadData = async () => {
+    if (isSupabaseConfigured && supabase) {
+      const client = supabase;
+      setPageError('');
+      const [coursesResult, departmentsResult, facultyResult, documentsResult] = await Promise.all([
+        client.from('courses').select('id,code,name,department_id,semester,credits,assigned_faculty_id,elective_group,elective_options,created_at').order('semester').order('code'),
+        client.from('departments').select('id,code,name,created_at').order('code'),
+        client.from('profiles').select('id,email,full_name,role,usn_faculty_id,department_id,phone,created_at').eq('role', 'faculty').order('full_name'),
+        client.from('program_documents').select('id,title,program,academic_year,file_name,file_size_bytes,storage_path,description,uploaded_by,uploaded_at').order('uploaded_at', { ascending: false }),
+      ]);
+      const firstError = coursesResult.error || departmentsResult.error || facultyResult.error || documentsResult.error;
+      if (firstError) {
+        setPageError(`Could not load portal data from Supabase: ${firstError.message}`);
+        return;
+      }
+      const remoteDepartments = (departmentsResult.data || []) as Department[];
+      const remoteFaculty = (facultyResult.data || []) as Profile[];
+      const departmentById = new Map(remoteDepartments.map((department) => [department.id, department]));
+      const facultyById = new Map(remoteFaculty.map((faculty) => [faculty.id, faculty]));
+      const remoteCourses = (coursesResult.data || []).map((course) => ({
+        ...course,
+        credits: course.credits ?? 4,
+        department_code: departmentById.get(course.department_id)?.code,
+        assigned_faculty_name: course.assigned_faculty_id ? facultyById.get(course.assigned_faculty_id)?.full_name : undefined,
+      })) as Course[];
+      const remoteDocuments: ProgramDocument[] = await Promise.all((documentsResult.data || []).map(async (document) => {
+        const { data: signedFile } = await client.storage.from('classtrack-program-structures').createSignedUrl(document.storage_path, 3600);
+        const uploader = remoteFaculty.find((faculty) => faculty.id === document.uploaded_by);
+        return {
+          id: document.id,
+          title: document.title,
+          program: document.program,
+          academic_year: document.academic_year,
+          file_name: document.file_name,
+          file_size: `${Math.max(1, Math.round(document.file_size_bytes / 1024))} KB`,
+          file_size_bytes: document.file_size_bytes,
+          file_url: signedFile?.signedUrl || '',
+          storage_path: document.storage_path,
+          uploaded_by_name: uploader?.full_name || 'Program Manager',
+          uploaded_at: document.uploaded_at,
+          description: document.description || undefined,
+        } as ProgramDocument;
+      }));
+      db.replaceCourses(remoteCourses);
+      db.replaceDepartments(remoteDepartments);
+      db.replaceProgramDocuments(remoteDocuments);
+      setCourses(remoteCourses);
+      setDepartments(remoteDepartments);
+      setFacultyList(remoteFaculty);
+      setProgramDocs(remoteDocuments);
+      if (remoteDepartments.length > 0 && !deptId) setDeptId(remoteDepartments[0].id);
+      return;
+    }
+
     const c = db.getCourses();
     setCourses(c);
     const d = db.getDepartments();
@@ -93,9 +163,36 @@ export default function ManagerSubjectsPage() {
     setAssignedFacultyId(c.assigned_faculty_id || '');
   };
 
-  const handleSaveCourse = (e: React.FormEvent) => {
+  const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!courseCode || !courseName) return;
+
+    if (isSupabaseConfigured && supabase) {
+      if (!deptId) {
+        setPageError('Choose a department before saving a subject. Supabase requires every course to belong to a department.');
+        return;
+      }
+      const client = supabase;
+      const values = {
+        code: courseCode.trim().toUpperCase(),
+        name: courseName.trim(),
+        department_id: deptId,
+        semester: Number(semesterInput),
+        credits: Number(credits),
+        assigned_faculty_id: assignedFacultyId || null,
+      };
+      const result = editingCourse
+        ? await client.from('courses').update(values).eq('id', editingCourse.id).select().single()
+        : await client.from('courses').insert(values).select().single();
+      if (result.error) {
+        setPageError(`Could not save the subject to Supabase: ${result.error.message}`);
+        return;
+      }
+      setShowAddModal(false);
+      setEditingCourse(null);
+      await loadData();
+      return;
+    }
 
     if (editingCourse) {
       db.updateCourse(editingCourse.id, {
@@ -119,22 +216,43 @@ export default function ManagerSubjectsPage() {
       setShowAddModal(false);
     }
 
-    loadData();
+    await loadData();
   };
 
-  const handleDelete = (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to delete subject "${name}"?`)) {
+      if (isSupabaseConfigured && supabase) {
+        const client = supabase;
+        const { error } = await client.from('courses').delete().eq('id', id);
+        if (error) {
+          setPageError(`Could not delete the subject from Supabase: ${error.message}`);
+          return;
+        }
+        await loadData();
+        return;
+      }
       db.deleteCourse(id);
-      loadData();
+      await loadData();
     }
   };
 
-  const handleQuickAssignTeacher = (e: React.FormEvent) => {
+  const handleQuickAssignTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assigningCourse) return;
+    if (isSupabaseConfigured && supabase) {
+      const client = supabase;
+      const { error } = await client.from('courses').update({ assigned_faculty_id: quickTeacherId }).eq('id', assigningCourse.id);
+      if (error) {
+        setPageError(`Could not assign faculty in Supabase: ${error.message}`);
+        return;
+      }
+      setAssigningCourse(null);
+      await loadData();
+      return;
+    }
     db.assignFacultyToCourse(assigningCourse.id, quickTeacherId);
     setAssigningCourse(null);
-    loadData();
+    await loadData();
   };
 
   // PDF Document Handling
@@ -197,8 +315,8 @@ export default function ManagerSubjectsPage() {
       reader.onload = () => {
         const base64Url = reader.result as string;
         const fileSizeKb = Math.max(1, Math.round(selectedFile.size / 1024));
-        const fileSizeFormatted = fileSizeKb > 1024 
-          ? `${(fileSizeKb / 1024).toFixed(1)} MB` 
+        const fileSizeFormatted = fileSizeKb > 1024
+          ? `${(fileSizeKb / 1024).toFixed(1)} MB`
           : `${fileSizeKb} KB`;
 
         db.addProgramDocument({
@@ -318,7 +436,7 @@ export default function ManagerSubjectsPage() {
         {/* Document Cards */}
         <div className="grid md:grid-cols-2 gap-4 mt-4">
           {programDocs.map((doc) => (
-            <div 
+            <div
               key={doc.id}
               className="p-4 rounded-xl border border-gray-200 hover:border-[#1e3a8a] bg-gradient-to-br from-white to-gray-50/50 transition-all shadow-xs flex flex-col justify-between"
             >
@@ -428,11 +546,10 @@ export default function ManagerSubjectsPage() {
         </span>
         <button
           onClick={() => setSelectedSemesterFilter('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-            selectedSemesterFilter === 'all'
-              ? 'bg-[#1e3a8a] text-white shadow-xs'
-              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-          }`}
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${selectedSemesterFilter === 'all'
+            ? 'bg-[#1e3a8a] text-white shadow-xs'
+            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+            }`}
         >
           All (Sem 1 - 8)
         </button>
@@ -440,11 +557,10 @@ export default function ManagerSubjectsPage() {
           <button
             key={sem}
             onClick={() => setSelectedSemesterFilter(String(sem))}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-              selectedSemesterFilter === String(sem)
-                ? 'bg-[#1e3a8a] text-white shadow-xs'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${selectedSemesterFilter === String(sem)
+              ? 'bg-[#1e3a8a] text-white shadow-xs'
+              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
           >
             Sem {sem}
           </button>
@@ -582,7 +698,7 @@ export default function ManagerSubjectsPage() {
                   </p>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setShowUploadModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >

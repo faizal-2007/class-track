@@ -1,24 +1,25 @@
-import { 
-  Profile, 
-  Department, 
-  Course, 
-  Section, 
-  Enrollment, 
-  AcademicCalendarItem, 
-  ClassSession, 
-  AttendanceSession, 
+import {
+  Profile,
+  Department,
+  Course,
+  Section,
+  Enrollment,
+  AcademicCalendarItem,
+  ClassSession,
+  AttendanceSession,
   AttendanceRecord,
   AttendanceStats,
-  ProgramDocument
+  ProgramDocument,
+  CurriculumSettings
 } from '@/types';
-import { 
-  INITIAL_PROFILES, 
-  INITIAL_DEPARTMENTS, 
-  INITIAL_COURSES, 
-  INITIAL_SECTIONS, 
-  INITIAL_ENROLLMENTS, 
-  INITIAL_CALENDAR, 
-  INITIAL_CLASSES, 
+import {
+  INITIAL_PROFILES,
+  INITIAL_DEPARTMENTS,
+  INITIAL_COURSES,
+  INITIAL_SECTIONS,
+  INITIAL_ENROLLMENTS,
+  INITIAL_CALENDAR,
+  INITIAL_CLASSES,
   INITIAL_ATTENDANCE_RECORDS,
   INITIAL_PROGRAM_DOCUMENTS
 } from './mockData';
@@ -37,6 +38,11 @@ class DataStore {
   private sessions: AttendanceSession[] = [];
   private records: AttendanceRecord[] = [...INITIAL_ATTENDANCE_RECORDS];
   private programDocs: ProgramDocument[] = [...INITIAL_PROGRAM_DOCUMENTS];
+  private curriculumSettings: CurriculumSettings = {
+    partner_name: 'Proxima',
+    offerings_description: 'B.Tech CSE and B.Tech AIML',
+    academic_year: '2025-26',
+  };
 
   constructor() {
     this.loadFromStorage();
@@ -64,6 +70,11 @@ class DataStore {
       this.sessions = getStored('sessions') || [];
       this.records = getStored('records') || [];
       this.programDocs = getStored('programDocs') || [...INITIAL_PROGRAM_DOCUMENTS];
+      this.curriculumSettings = getStored('curriculumSettings') || {
+        partner_name: 'Proxima',
+        offerings_description: 'B.Tech CSE and B.Tech AIML',
+        academic_year: '2025-26',
+      };
     } catch (e) {
       console.warn('LocalStorage access issue:', e);
     }
@@ -95,17 +106,17 @@ class DataStore {
     const trimmedEmail = email.trim().toLowerCase();
     const profile = this.profiles.find(p => p.email.toLowerCase() === trimmedEmail);
     if (!profile) {
-      return { 
-        success: false, 
-        error: 'No account registered with this institutional email ID. Please contact your Program Manager.' 
+      return {
+        success: false,
+        error: 'No account registered with this institutional email ID. Please contact your Program Manager.'
       };
     }
 
     if (profile.password && password) {
       if (profile.password !== password) {
-        return { 
-          success: false, 
-          error: 'Invalid password. Please check your credentials or contact the Program Manager to reset your password.' 
+        return {
+          success: false,
+          error: 'Invalid password. Please check your credentials or contact the Program Manager to reset your password.'
         };
       }
     }
@@ -146,10 +157,10 @@ class DataStore {
   sendPasswordReset(email: string): { success: boolean; message: string; resetLink: string } {
     const user = this.getProfileByEmail(email);
     if (!user) {
-      return { 
-        success: false, 
-        message: 'No active profile found for this email.', 
-        resetLink: '' 
+      return {
+        success: false,
+        message: 'No active profile found for this email.',
+        resetLink: ''
       };
     }
     const resetToken = Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
@@ -206,6 +217,24 @@ class DataStore {
     this.departments.push(dept);
     this.saveToStorage('departments', this.departments);
     return dept;
+  }
+
+  updateDepartment(id: string, updates: Partial<Department>): Department | null {
+    const index = this.departments.findIndex(d => d.id === id);
+    if (index === -1) return null;
+    this.departments[index] = { ...this.departments[index], ...updates };
+    this.saveToStorage('departments', this.departments);
+    return this.departments[index];
+  }
+
+  deleteDepartment(id: string): boolean {
+    const initialLen = this.departments.length;
+    this.departments = this.departments.filter(d => d.id !== id);
+    if (this.departments.length !== initialLen) {
+      this.saveToStorage('departments', this.departments);
+      return true;
+    }
+    return false;
   }
 
   getCourses() {
@@ -288,6 +317,35 @@ class DataStore {
     this.sections.push(sec);
     this.saveToStorage('sections', this.sections);
     return sec;
+  }
+
+  updateSection(id: string, updates: Partial<Section>): Section | null {
+    const index = this.sections.findIndex(s => s.id === id);
+    if (index === -1) return null;
+    this.sections[index] = { ...this.sections[index], ...updates };
+    this.saveToStorage('sections', this.sections);
+    return this.sections[index];
+  }
+
+  deleteSection(id: string): boolean {
+    const initialLen = this.sections.length;
+    this.sections = this.sections.filter(s => s.id !== id);
+    if (this.sections.length !== initialLen) {
+      this.saveToStorage('sections', this.sections);
+      return true;
+    }
+    return false;
+  }
+
+  // --- Curriculum Settings (Customizable by Dean / Leadership) ---
+  getCurriculumSettings(): CurriculumSettings {
+    return { ...this.curriculumSettings };
+  }
+
+  updateCurriculumSettings(updates: Partial<CurriculumSettings>): CurriculumSettings {
+    this.curriculumSettings = { ...this.curriculumSettings, ...updates };
+    this.saveToStorage('curriculumSettings', this.curriculumSettings);
+    return { ...this.curriculumSettings };
   }
 
   // --- Enrollments ---
@@ -481,7 +539,7 @@ class DataStore {
     }
 
     // Find session by token or numeric 6-digit code
-    const session = this.sessions.find(s => 
+    const session = this.sessions.find(s =>
       s.is_active && (s.session_token === tokenOrCode || s.numeric_code === tokenOrCode)
     );
 
@@ -540,10 +598,10 @@ class DataStore {
     this.records.unshift(record);
     this.saveToStorage('records', this.records);
 
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: status === 'late' ? 'Marked attendance successfully (marked as Late).' : 'Attendance marked successfully!',
-      record 
+      record
     };
   }
 
@@ -597,6 +655,10 @@ class DataStore {
   }
 
   getAllRecords(): AttendanceRecord[] {
+    return [...this.records];
+  }
+
+  getAttendanceRecords(): AttendanceRecord[] {
     return [...this.records];
   }
 
@@ -667,6 +729,21 @@ class DataStore {
   // --- Program Structure Documents (PDFs) ---
   getProgramDocuments(): ProgramDocument[] {
     return [...this.programDocs];
+  }
+
+  replaceCourses(courses: Course[]) {
+    this.courses = [...courses];
+    this.saveToStorage('courses', this.courses);
+  }
+
+  replaceDepartments(departments: Department[]) {
+    this.departments = [...departments];
+    this.saveToStorage('departments', this.departments);
+  }
+
+  replaceProgramDocuments(documents: ProgramDocument[]) {
+    this.programDocs = [...documents];
+    this.saveToStorage('programDocs', this.programDocs);
   }
 
   addProgramDocument(data: Omit<ProgramDocument, 'id' | 'uploaded_at'>): ProgramDocument {

@@ -26,13 +26,13 @@ export default function LoginPage() {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [showSetupHint, setShowSetupHint] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
 
     try {
-      const result = login(email, password);
+      const result = await login(email, password);
       if (!result.success) {
         setError(result.error || 'Authentication failed. Please verify your credentials.');
         setIsLoading(false);

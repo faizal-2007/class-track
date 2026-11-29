@@ -10,11 +10,12 @@ import {
   Building2, 
   BarChart3, 
   ShieldCheck, 
-  UserPlus, 
   Upload, 
   FileSpreadsheet,
   ArrowRight,
-  School
+  BookOpen,
+  Calendar,
+  Settings
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
@@ -31,20 +32,20 @@ export default function AdminDashboardPage() {
     setFacultyCount(profiles.filter(p => p.role === 'faculty').length);
     setStudentCount(profiles.filter(p => p.role === 'student').length);
     setDeptCount(db.getDepartments().length);
-    setTotalRecords(db.getAllRecords().length);
+    setTotalRecords(db.getAttendanceRecords().length);
   }, []);
 
   return (
     <div className="space-y-6">
-      {/* Admin institutional banner */}
-      <div className="bg-gradient-to-r from-[#1e3a8a] via-[#1b9aaa] to-[#1e3a8a] text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      {/* Institutional Top Banner */}
+      <div className="bg-gradient-to-r from-[#1e3a8a] via-[#1b9aaa] to-[#204060] text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
             <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-[#92d40e] text-black">
-              {isSubAdmin ? 'Rank 2: Sub-Admin Portal' : 'Rank 1: Executive Dean Portal'}
+              Executive Administration
             </span>
             <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-white/20 text-white border border-white/20">
-              {isSubAdmin ? 'HOD Computer Science & Engineering' : 'Head of Institution'}
+              Rank 1 &amp; 2 Governance
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
@@ -57,7 +58,14 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/departments"
+            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-colors border border-white/20 flex items-center gap-2"
+          >
+            <Settings className="w-4 h-4" />
+            <span>Curriculum &amp; Schemes</span>
+          </Link>
           <Link
             href="/admin/students"
             className="px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md flex items-center gap-2"
@@ -104,7 +112,7 @@ export default function AdminDashboardPage() {
               <span className="text-[10px] font-black uppercase text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">3. Program Mgr</span>
               <p className="font-bold text-gray-900 mt-1">Mr. Yashwin V Shettighar</p>
             </div>
-            <p className="text-[10px] text-gray-500 mt-1">Proxima EduTech Partner Lead</p>
+            <p className="text-[10px] text-gray-500 mt-1">EduTech Partner Lead</p>
           </div>
 
           <div className="p-2.5 rounded-lg border border-gray-200 bg-gray-50 flex flex-col justify-between">
@@ -112,7 +120,9 @@ export default function AdminDashboardPage() {
               <span className="text-[10px] font-black uppercase text-teal-700 bg-teal-100 px-1.5 py-0.5 rounded">4. Faculty</span>
               <p className="font-bold text-gray-900 mt-1">Teaching Staff ({facultyCount})</p>
             </div>
-            <p className="text-[10px] text-gray-500 mt-1">Prof. Rajesh &amp; Prof. Rohit</p>
+            <p className="text-[10px] text-gray-500 mt-1">
+              {facultyCount > 0 ? `${facultyCount} Active Instructors` : 'Ready for onboarding'}
+            </p>
           </div>
 
           <div className="p-2.5 rounded-lg border border-gray-200 bg-gray-50 flex flex-col justify-between">
@@ -120,7 +130,9 @@ export default function AdminDashboardPage() {
               <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">5. Students</span>
               <p className="font-bold text-gray-900 mt-1">Cohorts ({studentCount})</p>
             </div>
-            <p className="text-[10px] text-gray-500 mt-1">B.Tech CSE &amp; AIML Students</p>
+            <p className="text-[10px] text-gray-500 mt-1">
+              {studentCount > 0 ? `${studentCount} Enrolled Students` : 'Ready for CSV import'}
+            </p>
           </div>
         </div>
       </div>
@@ -135,7 +147,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <p className="text-3xl font-black text-gray-900 mt-2">{studentCount}</p>
-          <p className="text-[11px] text-gray-400 mt-1">Enrolled across branches</p>
+          <p className="text-[11px] text-gray-400 mt-1">Enrolled across cohorts</p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
@@ -157,7 +169,9 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <p className="text-3xl font-black text-gray-900 mt-2">{deptCount}</p>
-          <p className="text-[11px] text-gray-400 mt-1">CSE, ISE, ECE, AIML</p>
+          <p className="text-[11px] text-gray-400 mt-1">
+            {deptCount > 0 ? `${deptCount} Active Programs` : 'Ready to configure'}
+          </p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
@@ -173,7 +187,23 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Quick Navigation Cards */}
-      <div className="grid md:grid-cols-3 gap-6">
+      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Link
+          href="/admin/departments"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Building2 className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+            <span>Curriculum &amp; Hierarchy</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Configure departments, curriculum offerings, courses, semester cohorts, and upload the official Program Structure PDF.
+          </p>
+        </Link>
+
         <Link
           href="/admin/faculty"
           className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
@@ -198,7 +228,7 @@ export default function AdminDashboardPage() {
             <GraduationCap className="w-5 h-5" />
           </div>
           <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
-            <span>Student Roster &amp; CSV Import</span>
+            <span>Student Roster &amp; Import</span>
             <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">
@@ -207,18 +237,18 @@ export default function AdminDashboardPage() {
         </Link>
 
         <Link
-          href="/admin/reports"
+          href="/faculty/calendar"
           className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
         >
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-            <FileSpreadsheet className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Calendar className="w-5 h-5" />
           </div>
           <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
-            <span>Institutional Reports &amp; PDF</span>
+            <span>Academic Calendar</span>
             <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-            Generate college-wide compliance reviews, export CSV logs, and create printable PDF documents.
+            Schedule academic semester dates, internal assessment schedules, exams, and holidays.
           </p>
         </Link>
       </div>
