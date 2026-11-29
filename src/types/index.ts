@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'faculty' | 'student';
+export type UserRole = 'admin' | 'program_manager' | 'faculty' | 'student';
 
 export interface Profile {
   id: string;
@@ -27,6 +27,8 @@ export interface Course {
   department_id: string;
   department_code?: string;
   credits: number;
+  assigned_faculty_id?: string;
+  assigned_faculty_name?: string;
   created_at?: string;
 }
 

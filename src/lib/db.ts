@@ -98,6 +98,42 @@ class DataStore {
     return newProfile;
   }
 
+  updateProfile(id: string, updates: Partial<Profile>): Profile | null {
+    const index = this.profiles.findIndex(p => p.id === id);
+    if (index === -1) return null;
+    this.profiles[index] = { ...this.profiles[index], ...updates };
+    this.saveToStorage('profiles', this.profiles);
+    return this.profiles[index];
+  }
+
+  deleteProfile(id: string): boolean {
+    const initialLen = this.profiles.length;
+    this.profiles = this.profiles.filter(p => p.id !== id);
+    if (this.profiles.length !== initialLen) {
+      this.saveToStorage('profiles', this.profiles);
+      return true;
+    }
+    return false;
+  }
+
+  sendPasswordReset(email: string): { success: boolean; message: string; resetLink: string } {
+    const user = this.getProfileByEmail(email);
+    if (!user) {
+      return { 
+        success: false, 
+        message: 'No active profile found for this email.', 
+        resetLink: '' 
+      };
+    }
+    const resetToken = Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+    const resetLink = `https://classtrack.yenepoya.edu.in/reset-password?token=${resetToken}&email=${encodeURIComponent(email)}`;
+    return {
+      success: true,
+      message: `Password reset link generated and dispatched to ${email}.`,
+      resetLink,
+    };
+  }
+
   bulkAddStudents(students: Array<{ full_name: string; email: string; usn_faculty_id: string; department_id: string; phone?: string; section_id?: string }>) {
     const added: Profile[] = [];
     for (const stu of students) {
@@ -151,16 +187,55 @@ class DataStore {
     });
   }
 
-  addCourse(code: string, name: string, department_id: string, credits: number): Course {
+  addCourse(code: string, name: string, department_id: string, credits: number, assigned_faculty_id?: string): Course {
+    let facultyName: string | undefined;
+    if (assigned_faculty_id) {
+      const fac = this.profiles.find(p => p.id === assigned_faculty_id);
+      facultyName = fac?.full_name;
+    }
     const course: Course = {
       id: `course-${Date.now()}`,
       code: code.toUpperCase(),
       name,
       department_id,
       credits,
+      assigned_faculty_id,
+      assigned_faculty_name: facultyName,
       created_at: new Date().toISOString(),
     };
     this.courses.push(course);
+    this.saveToStorage('courses', this.courses);
+    return course;
+  }
+
+  updateCourse(id: string, updates: Partial<Course>): Course | null {
+    const index = this.courses.findIndex(c => c.id === id);
+    if (index === -1) return null;
+    if (updates.assigned_faculty_id) {
+      const fac = this.profiles.find(p => p.id === updates.assigned_faculty_id);
+      updates.assigned_faculty_name = fac?.full_name;
+    }
+    this.courses[index] = { ...this.courses[index], ...updates };
+    this.saveToStorage('courses', this.courses);
+    return this.courses[index];
+  }
+
+  deleteCourse(id: string): boolean {
+    const initialLen = this.courses.length;
+    this.courses = this.courses.filter(c => c.id !== id);
+    if (this.courses.length !== initialLen) {
+      this.saveToStorage('courses', this.courses);
+      return true;
+    }
+    return false;
+  }
+
+  assignFacultyToCourse(courseId: string, facultyId: string): Course | null {
+    const course = this.courses.find(c => c.id === courseId);
+    if (!course) return null;
+    const fac = this.profiles.find(p => p.id === facultyId);
+    course.assigned_faculty_id = facultyId;
+    course.assigned_faculty_name = fac?.full_name;
     this.saveToStorage('courses', this.courses);
     return course;
   }

@@ -1,0 +1,382 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { db } from '@/lib/db';
+import { Profile, Department } from '@/types';
+import { 
+  ArrowLeft, 
+  Plus, 
+  Users, 
+  Edit3, 
+  Trash2, 
+  KeyRound, 
+  Mail, 
+  Phone, 
+  CheckCircle, 
+  Search, 
+  AlertCircle,
+  Copy,
+  Check
+} from 'lucide-react';
+
+export default function ManagerFacultyPage() {
+  const [faculty, setFaculty] = useState<Profile[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Modals
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingFaculty, setEditingFaculty] = useState<Profile | null>(null);
+
+  // Form states
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [facultyId, setFacultyId] = useState('');
+  const [deptId, setDeptId] = useState('');
+  const [phone, setPhone] = useState('');
+
+  // Password reset alert
+  const [resetFeedback, setResetFeedback] = useState<{ email: string; link: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = () => {
+    const profiles = db.getProfiles().filter(p => p.role === 'faculty');
+    setFaculty(profiles);
+    const depts = db.getDepartments();
+    setDepartments(depts);
+    if (depts.length > 0 && !deptId) setDeptId(depts[0].id);
+  };
+
+  const handleOpenAdd = () => {
+    setFullName('');
+    setEmail('');
+    setFacultyId('');
+    setPhone('');
+    if (departments.length > 0) setDeptId(departments[0].id);
+    setShowAddModal(true);
+  };
+
+  const handleOpenEdit = (f: Profile) => {
+    setEditingFaculty(f);
+    setFullName(f.full_name);
+    setEmail(f.email);
+    setFacultyId(f.usn_faculty_id || '');
+    setDeptId(f.department_id || (departments[0]?.id || ''));
+    setPhone(f.phone || '');
+  };
+
+  const handleSaveFaculty = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName || !email || !facultyId) return;
+
+    const dept = departments.find(d => d.id === deptId);
+
+    if (editingFaculty) {
+      db.updateProfile(editingFaculty.id, {
+        full_name: fullName,
+        email,
+        usn_faculty_id: facultyId,
+        department_id: deptId,
+        department_name: dept?.name,
+        phone,
+      });
+      setEditingFaculty(null);
+    } else {
+      db.addProfile({
+        full_name: fullName,
+        email,
+        role: 'faculty',
+        usn_faculty_id: facultyId,
+        department_id: deptId,
+        department_name: dept?.name,
+        phone,
+      });
+      setShowAddModal(false);
+    }
+
+    loadData();
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to remove faculty member "${name}"?`)) {
+      db.deleteProfile(id);
+      loadData();
+    }
+  };
+
+  const handleSendPasswordReset = (fEmail: string) => {
+    const res = db.sendPasswordReset(fEmail);
+    if (res.success) {
+      setResetFeedback({ email: fEmail, link: res.resetLink });
+      setCopied(false);
+    }
+  };
+
+  const handleCopyLink = () => {
+    if (resetFeedback?.link) {
+      navigator.clipboard.writeText(resetFeedback.link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const filteredFaculty = faculty.filter(f => 
+    f.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    f.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (f.usn_faculty_id && f.usn_faculty_id.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <Link
+            href="/manager"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-[#1e3a8a] transition-colors mb-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Manager Hub</span>
+          </Link>
+          <h1 className="text-2xl font-black text-[#1e3a8a] tracking-tight">
+            Faculty Directory &amp; Staff Administration
+          </h1>
+          <p className="text-xs text-gray-500">
+            Add, edit, or remove faculty members and dispatch password reset recovery links.
+          </p>
+        </div>
+
+        <button
+          onClick={handleOpenAdd}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add New Faculty</span>
+        </button>
+      </div>
+
+      {/* Password Reset Dispatched Notification */}
+      {resetFeedback && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <KeyRound className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-bold">Password Reset Link Dispatched to {resetFeedback.email}</p>
+              <p className="text-[11px] font-mono text-amber-800 break-all mt-0.5">{resetFeedback.link}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleCopyLink}
+              className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100 flex items-center gap-1.5"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied Link' : 'Copy Link'}</span>
+            </button>
+            <button
+              onClick={() => setResetFeedback(null)}
+              className="text-xs text-gray-400 hover:text-gray-600 px-2"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Search & Counter Bar */}
+      <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] flex items-center justify-between shadow-xs">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Search by faculty name, email, or ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-hidden focus:border-[#1e3a8a]"
+          />
+        </div>
+        <span className="text-xs text-gray-400 hidden sm:block">
+          {filteredFaculty.length} faculty staff members
+        </span>
+      </div>
+
+      {/* Faculty Cards Grid */}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {filteredFaculty.map((f) => (
+          <div key={f.id} className="bg-white rounded-2xl border border-[var(--border-grey)] p-5 shadow-xs flex flex-col justify-between hover:border-gray-300 transition-all">
+            <div>
+              <div className="flex items-start justify-between">
+                <span className="font-mono text-xs font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                  {f.usn_faculty_id}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                  <CheckCircle className="w-3 h-3" /> Active
+                </span>
+              </div>
+
+              <h3 className="text-sm font-bold text-gray-900 mt-2.5">
+                {f.full_name}
+              </h3>
+              <p className="text-xs text-gray-500 font-medium">
+                {f.department_name || 'Proxima Academic Operations'}
+              </p>
+
+              <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-gray-400" />
+                  <span className="truncate">{f.email}</span>
+                </div>
+                {f.phone && (
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-3.5 h-3.5 text-gray-400" />
+                    <span>{f.phone}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+              <button
+                onClick={() => handleSendPasswordReset(f.email)}
+                title="Send Password Reset Link"
+                className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold border border-amber-200 transition-colors flex items-center gap-1"
+              >
+                <KeyRound className="w-3 h-3" />
+                <span>Reset Password</span>
+              </button>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => handleOpenEdit(f)}
+                  title="Edit faculty information"
+                  className="p-1.5 text-gray-500 hover:text-[#1e3a8a] hover:bg-gray-100 rounded-md transition-colors"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => handleDelete(f.id, f.full_name)}
+                  title="Remove faculty member"
+                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Add / Edit Faculty Modal */}
+      {(showAddModal || editingFaculty) && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+            <h3 className="text-base font-bold text-gray-900 mb-1">
+              {editingFaculty ? 'Edit Faculty Information' : 'Add New Faculty Member'}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+              Enter official academic credentials and department assignment.
+            </p>
+
+            <form onSubmit={handleSaveFaculty} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Full Name (with Title)
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Dr. Prabhakara B. K"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Institutional Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="e.g. dr.prabhakara@yenepoya.edu.in"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Faculty Staff ID
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="YSET-FAC-042"
+                    value={facultyId}
+                    onChange={(e) => setFacultyId(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Academic Program
+                  </label>
+                  <select
+                    value={deptId}
+                    onChange={(e) => setDeptId(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Contact Phone
+                </label>
+                <input
+                  type="text"
+                  placeholder="+91 98450 23456"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setEditingFaculty(null);
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs"
+                >
+                  {editingFaculty ? 'Update Faculty' : 'Add Faculty'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { useAuth } from '@/context/AuthContext';
-import { Shield, GraduationCap, School, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Shield, GraduationCap, School, ArrowRight, CheckCircle2, Briefcase } from 'lucide-react';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -139,6 +139,25 @@ export default function LoginPage() {
                   </div>
                 </div>
                 <span className="text-[10px] font-semibold text-purple-700 group-hover:translate-x-0.5 transition-transform">
+                  Enter &rarr;
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('yashwin.shettighar@proxima.edu.in')}
+                className="p-2.5 rounded-lg border border-amber-300 bg-amber-50/60 hover:bg-amber-50 text-left transition-colors flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-md bg-amber-100 text-amber-800">
+                    <Briefcase className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-gray-900">Program Manager (Proxima)</p>
+                    <p className="text-[10px] text-gray-500">Mr. Yashwin V Shettighar</p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-semibold text-amber-800 group-hover:translate-x-0.5 transition-transform">
                   Enter &rarr;
                 </span>
               </button>

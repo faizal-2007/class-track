@@ -12,12 +12,12 @@ CREATE TABLE IF NOT EXISTS departments (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 2. Profiles (Admin, Faculty, Student)
+-- 2. Profiles (Admin, Program Manager, Faculty, Student)
 CREATE TABLE IF NOT EXISTS profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email VARCHAR(255) NOT NULL UNIQUE,
     full_name VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'faculty', 'student')),
+    role VARCHAR(30) NOT NULL CHECK (role IN ('admin', 'program_manager', 'faculty', 'student')),
     usn_faculty_id VARCHAR(50) UNIQUE,
     department_id UUID REFERENCES departments(id) ON DELETE SET NULL,
     phone VARCHAR(20),
@@ -25,13 +25,14 @@ CREATE TABLE IF NOT EXISTS profiles (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 3. Courses
+-- 3. Courses (with Assigned Faculty Lead)
 CREATE TABLE IF NOT EXISTS courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     code VARCHAR(50) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
     credits INTEGER DEFAULT 3,
+    assigned_faculty_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -125,22 +126,22 @@ ALTER TABLE attendance_records ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Public profiles read" ON profiles
     FOR SELECT TO authenticated USING (true);
 
-CREATE POLICY "Admin manage profiles" ON profiles
+CREATE POLICY "Admin and manager manage profiles" ON profiles
     FOR ALL TO authenticated
-    USING ((SELECT role FROM profiles WHERE id = auth.uid()) = 'admin');
+    USING ((SELECT role FROM profiles WHERE id = auth.uid()) IN ('admin', 'program_manager'));
 
--- Departments & Courses & Sections: Read by all authenticated; Managed by admin
+-- Departments & Courses & Sections: Read by all authenticated; Managed by admin and program manager
 CREATE POLICY "All read departments" ON departments FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Admin manage departments" ON departments FOR ALL TO authenticated
-    USING ((SELECT role FROM profiles WHERE id = auth.uid()) = 'admin');
+CREATE POLICY "Admin and manager manage departments" ON departments FOR ALL TO authenticated
+    USING ((SELECT role FROM profiles WHERE id = auth.uid()) IN ('admin', 'program_manager'));
 
 CREATE POLICY "All read courses" ON courses FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Admin manage courses" ON courses FOR ALL TO authenticated
-    USING ((SELECT role FROM profiles WHERE id = auth.uid()) = 'admin');
+CREATE POLICY "Admin and manager manage courses" ON courses FOR ALL TO authenticated
+    USING ((SELECT role FROM profiles WHERE id = auth.uid()) IN ('admin', 'program_manager'));
 
 CREATE POLICY "All read sections" ON sections FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Admin manage sections" ON sections FOR ALL TO authenticated
-    USING ((SELECT role FROM profiles WHERE id = auth.uid()) = 'admin');
+CREATE POLICY "Admin and manager manage sections" ON sections FOR ALL TO authenticated
+    USING ((SELECT role FROM profiles WHERE id = auth.uid()) IN ('admin', 'program_manager'));
 
 -- Enrollments: Read by enrolled student or assigned faculty or admin
 CREATE POLICY "Read enrollments" ON enrollments FOR SELECT TO authenticated USING (true);

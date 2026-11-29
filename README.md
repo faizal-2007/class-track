@@ -36,7 +36,13 @@ Extracted directly from the official Yenepoya emblem & wordmark:
 - **Academic Hierarchy**: Configure departments, courses, credits, and section cohorts.
 - **Institution Reports**: Audit attendance across branches, download official printable PDF reports and CSV registers.
 
-### 2. Faculty (`/faculty`)
+### 2. Program Manager (`/manager`) - Leading Role (Proxima EduTech)
+- **Academic Staff Administration**: Add, edit, or delete faculty members, manage contact details and department alignments.
+- **Password Reset Service**: Generate and send secure password recovery links directly to faculty or students who have forgotten credentials.
+- **Curriculum & Subject Management**: Add, update, or remove subjects under B.Tech CSE and B.Tech AIML.
+- **Teacher Assignment**: Assign/reassign specific faculty instructors to each subject.
+
+### 3. Faculty (`/faculty`)
 - **Teaching Schedule**: Real-time view of daily assigned lectures and section allocations.
 - **Academic Calendar**: Manage term dates, continuous internal evaluations (IA-1 / IA-2), tech symposiums (INVICTUS), and holidays.
 - **Timetable Management**: Schedule new lectures with recurring weekly timetable repetition.
@@ -106,8 +112,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Demo Credentials (1-Click Login available on `/login`)
 - **Administrator**: `admin@yenepoya.edu.in` (Dr. R. G. D'Souza - Dean)
+- **Program Manager**: `yashwin.shettighar@proxima.edu.in` (Mr. Yashwin V Shettighar - Program Manager)
 - **Faculty 1**: `dr.prabhakara@yenepoya.edu.in` (Dr. Prabhakara B. K - HOD of Computer Science)
-- **Faculty 2**: `prof.rohit@yenepoya.edu.in` (Prof. Rohit Shenoy - Asst. Prof. ISE)
+- **Faculty 2**: `prof.rohit@yenepoya.edu.in` (Prof. Rohit Shenoy - Faculty AIML)
 - **Student 1**: `mohammed.faizan@yenepoya.edu.in` (Mohammed Faizan - 4YE21CS045)
 - **Student 2**: `ayesha.siddeeq@yenepoya.edu.in` (Ayesha Siddeeq - 4YE21CS012)
 - *(Plus 8 additional enrolled student profiles)*

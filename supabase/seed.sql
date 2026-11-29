@@ -13,6 +13,9 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id, phone) VALUES
 ('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean / Admin)', 'admin', 'YSET-ADM-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
 
+-- Program Manager (Leading Role: Proxima EduTech)
+('22222222-2222-2222-2222-222222222010', 'yashwin.shettighar@proxima.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999'),
+
 -- Faculty (2)
 ('22222222-2222-2222-2222-222222222002', 'dr.prabhakara@yenepoya.edu.in', 'Dr. Prabhakara B. K (Prof. & HOD - CSE)', 'faculty', 'YSET-FAC-042', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
 ('22222222-2222-2222-2222-222222222003', 'prof.rohit@yenepoya.edu.in', 'Prof. Rohit Shenoy (Faculty - AIML, Proxima)', 'faculty', 'YSET-FAC-078', '11111111-1111-1111-1111-111111111102', '+91 9845034567'),
@@ -30,12 +33,12 @@ INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id,
 ('33333333-3333-3333-3333-333333333010', 'fathima.zahra@yenepoya.edu.in', 'Fathima Zahra', 'student', '4YE21AI031', '11111111-1111-1111-1111-111111111102', '+91 9845000010')
 ON CONFLICT (id) DO NOTHING;
 
--- 3. Courses (Ready for Academic Roadmap)
-INSERT INTO courses (id, code, name, department_id, credits) VALUES
-('44444444-4444-4444-4444-444444444001', 'CSE-CORE-1', 'B.Tech CSE Core Track 1', '11111111-1111-1111-1111-111111111101', 4),
-('44444444-4444-4444-4444-444444444002', 'CSE-CORE-2', 'B.Tech CSE Core Track 2', '11111111-1111-1111-1111-111111111101', 4),
-('44444444-4444-4444-4444-444444444003', 'AIML-CORE-1', 'B.Tech AIML Core Track 1', '11111111-1111-1111-1111-111111111102', 4),
-('44444444-4444-4444-4444-444444444004', 'AIML-CORE-2', 'B.Tech AIML Core Track 2', '11111111-1111-1111-1111-111111111102', 4)
+-- 3. Courses (with Assigned Faculty Lead)
+INSERT INTO courses (id, code, name, department_id, credits, assigned_faculty_id) VALUES
+('44444444-4444-4444-4444-444444444001', 'CSE-CORE-1', 'B.Tech CSE Core Track 1', '11111111-1111-1111-1111-111111111101', 4, '22222222-2222-2222-2222-222222222002'),
+('44444444-4444-4444-4444-444444444002', 'CSE-CORE-2', 'B.Tech CSE Core Track 2', '11111111-1111-1111-1111-111111111101', 4, '22222222-2222-2222-2222-222222222002'),
+('44444444-4444-4444-4444-444444444003', 'AIML-CORE-1', 'B.Tech AIML Core Track 1', '11111111-1111-1111-1111-111111111102', 4, '22222222-2222-2222-2222-222222222003'),
+('44444444-4444-4444-4444-444444444004', 'AIML-CORE-2', 'B.Tech AIML Core Track 2', '11111111-1111-1111-1111-111111111102', 4, '22222222-2222-2222-2222-222222222003')
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. Sections

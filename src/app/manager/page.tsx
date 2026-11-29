@@ -1,0 +1,176 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
+import { db } from '@/lib/db';
+import { 
+  Users, 
+  BookOpen, 
+  KeyRound, 
+  ShieldCheck, 
+  UserCheck, 
+  ArrowRight, 
+  Plus, 
+  CheckCircle2, 
+  Briefcase,
+  GraduationCap
+} from 'lucide-react';
+
+export default function ProgramManagerDashboard() {
+  const { user } = useAuth();
+  const [facultyCount, setFacultyCount] = useState(0);
+  const [studentCount, setStudentCount] = useState(0);
+  const [coursesCount, setCoursesCount] = useState(0);
+  const [assignedCount, setAssignedCount] = useState(0);
+
+  useEffect(() => {
+    const profiles = db.getProfiles();
+    setFacultyCount(profiles.filter(p => p.role === 'faculty').length);
+    setStudentCount(profiles.filter(p => p.role === 'student').length);
+    const crs = db.getCourses();
+    setCoursesCount(crs.length);
+    setAssignedCount(crs.filter(c => c.assigned_faculty_id).length);
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      {/* Program Manager Institutional Header */}
+      <div className="bg-gradient-to-r from-[#1e3a8a] via-[#1b9aaa] to-[#204060] text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-[#92d40e] text-black">
+              Leading Role
+            </span>
+            <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-white/20 text-white border border-white/20">
+              Proxima EduTech Academic Operations
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Program Manager Portal
+          </h1>
+          <p className="text-xs text-blue-100 mt-1 flex items-center gap-2">
+            <span>Signed in as: <strong>{user?.full_name || 'Mr. Yashwin V Shettighar'}</strong></span>
+            <span>•</span>
+            <span>Role: <strong>Program Manager (Proxima &amp; YSET)</strong></span>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/manager/faculty"
+            className="px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md flex items-center gap-2"
+          >
+            <Users className="w-4 h-4" />
+            <span>Manage Faculty</span>
+          </Link>
+          <Link
+            href="/manager/subjects"
+            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-colors border border-white/20 flex items-center gap-2"
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Subjects &amp; Teachers</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Top 4 Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Faculty Members</span>
+            <div className="p-2 bg-blue-50 text-[#1e3a8a] rounded-lg">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-gray-900 mt-2">{facultyCount}</p>
+          <p className="text-[11px] text-gray-400 mt-1">Teaching staff under management</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Active Subjects</span>
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+              <BookOpen className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-gray-900 mt-2">{coursesCount}</p>
+          <p className="text-[11px] text-gray-400 mt-1">B.Tech CSE &amp; B.Tech AIML</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Teacher Allocation</span>
+            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
+              <UserCheck className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-gray-900 mt-2">{assignedCount} / {coursesCount}</p>
+          <p className="text-[11px] text-gray-400 mt-1">Subjects assigned to faculty</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Password Recovery</span>
+            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
+              <KeyRound className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-emerald-600 mt-2">Active</p>
+          <p className="text-[11px] text-gray-400 mt-1">Faculty &amp; student resets enabled</p>
+        </div>
+      </div>
+
+      {/* Action Panels Grid */}
+      <div className="grid md:grid-cols-3 gap-6">
+        <Link
+          href="/manager/faculty"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e3a8a] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Users className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+            <span>Faculty Operations</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Add, update, or remove faculty members. Manage departmental affiliations across B.Tech CSE and B.Tech AIML.
+          </p>
+        </Link>
+
+        <Link
+          href="/manager/subjects"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <BookOpen className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+            <span>Curriculum &amp; Teacher Assignment</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Create, edit, or delete subjects and assign specific teachers to each subject for the academic semester.
+          </p>
+        </Link>
+
+        <Link
+          href="/manager/resets"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <KeyRound className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+            <span>Password Reset Dispatch</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Send password reset recovery links directly to faculty or students who have forgotten their credentials.
+          </p>
+        </Link>
+      </div>
+    </div>
+  );
+}

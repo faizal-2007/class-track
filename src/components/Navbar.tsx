@@ -32,6 +32,14 @@ export default function Navbar() {
         { label: 'Reports', href: '/admin/reports', icon: BarChart3 },
       ];
     }
+    if (role === 'program_manager') {
+      return [
+        { label: 'Manager Hub', href: '/manager', icon: ShieldCheck },
+        { label: 'Faculty Directory', href: '/manager/faculty', icon: Users },
+        { label: 'Subjects & Teachers', href: '/manager/subjects', icon: BookOpen },
+        { label: 'Password Reset', href: '/manager/resets', icon: RefreshCw },
+      ];
+    }
     if (role === 'faculty') {
       return [
         { label: 'Classes', href: '/faculty', icon: Clock },
@@ -66,6 +74,12 @@ export default function Navbar() {
             className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'admin' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
           >
             Admin
+          </button>
+          <button 
+            onClick={() => switchRoleQuick('program_manager')}
+            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'program_manager' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+          >
+            Program Mgr
           </button>
           <button 
             onClick={() => switchRoleQuick('faculty')}
@@ -144,11 +158,13 @@ export default function Navbar() {
                   <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
                     user.role === 'admin' 
                       ? 'bg-purple-100 text-purple-700' 
+                      : user.role === 'program_manager'
+                      ? 'bg-amber-100 text-amber-800'
                       : user.role === 'faculty' 
                       ? 'bg-blue-100 text-blue-700' 
                       : 'bg-emerald-100 text-emerald-700'
                   }`}>
-                    {user.role}
+                    {user.role === 'program_manager' ? 'Program Mgr' : user.role}
                   </span>
                 </div>
               </div>

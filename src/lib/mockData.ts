@@ -39,6 +39,18 @@ export const INITIAL_PROFILES: Profile[] = [
     phone: '+91 98450 12345',
     created_at: '2024-01-15T09:00:00Z',
   },
+  // Program Manager (Leading Role: Proxima EduTech & YSET)
+  {
+    id: 'user-pm-1',
+    email: 'yashwin.shettighar@proxima.edu.in',
+    full_name: 'Mr. Yashwin V Shettighar',
+    role: 'program_manager',
+    usn_faculty_id: 'PRX-PM-01',
+    department_id: 'dept-cse',
+    department_name: 'Proxima Academic Operations',
+    phone: '+91 98450 99999',
+    created_at: '2024-01-10T09:00:00Z',
+  },
   // 2 Faculty (HOD & Proxima Academic Leads)
   {
     id: 'user-fac-1',
@@ -180,11 +192,43 @@ export const INITIAL_PROFILES: Profile[] = [
 // Courses offered under B.Tech CSE & B.Tech AIML (Proxima EduTech)
 export const INITIAL_COURSES: Course[] = [
   // B.Tech CSE
-  { id: 'course-1', code: 'CSE-ROADMAP-1', name: 'B.Tech CSE Core Track 1', department_id: 'dept-cse', credits: 4 },
-  { id: 'course-2', code: 'CSE-ROADMAP-2', name: 'B.Tech CSE Core Track 2', department_id: 'dept-cse', credits: 4 },
+  { 
+    id: 'course-1', 
+    code: 'CSE-ROADMAP-1', 
+    name: 'B.Tech CSE Core Track 1', 
+    department_id: 'dept-cse', 
+    credits: 4,
+    assigned_faculty_id: 'user-fac-1',
+    assigned_faculty_name: 'Dr. Prabhakara B. K'
+  },
+  { 
+    id: 'course-2', 
+    code: 'CSE-ROADMAP-2', 
+    name: 'B.Tech CSE Core Track 2', 
+    department_id: 'dept-cse', 
+    credits: 4,
+    assigned_faculty_id: 'user-fac-1',
+    assigned_faculty_name: 'Dr. Prabhakara B. K'
+  },
   // B.Tech AIML
-  { id: 'course-3', code: 'AIML-ROADMAP-1', name: 'B.Tech AIML Core Track 1', department_id: 'dept-aiml', credits: 4 },
-  { id: 'course-4', code: 'AIML-ROADMAP-2', name: 'B.Tech AIML Core Track 2', department_id: 'dept-aiml', credits: 4 },
+  { 
+    id: 'course-3', 
+    code: 'AIML-ROADMAP-1', 
+    name: 'B.Tech AIML Core Track 1', 
+    department_id: 'dept-aiml', 
+    credits: 4,
+    assigned_faculty_id: 'user-fac-2',
+    assigned_faculty_name: 'Prof. Rohit Shenoy'
+  },
+  { 
+    id: 'course-4', 
+    code: 'AIML-ROADMAP-2', 
+    name: 'B.Tech AIML Core Track 2', 
+    department_id: 'dept-aiml', 
+    credits: 4,
+    assigned_faculty_id: 'user-fac-2',
+    assigned_faculty_name: 'Prof. Rohit Shenoy'
+  },
 ];
 
 export const INITIAL_SECTIONS: Section[] = [
