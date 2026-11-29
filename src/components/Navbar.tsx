@@ -30,7 +30,7 @@ export default function Navbar() {
   }, [pathname]);
 
   const getNavLinks = () => {
-    if (role === 'admin' || role === 'dean' || role === 'sub_admin') {
+    if (role === 'admin' || role === 'dean' || role === 'sub_admin' || role === 'hod') {
       return [
         { label: 'Overview', href: '/admin', icon: ShieldCheck },
         { label: 'Faculty', href: '/admin/faculty', icon: Users },
@@ -68,7 +68,7 @@ export default function Navbar() {
 
   const getHomeHref = () => {
     if (!user) return '/login';
-    if (role === 'admin' || role === 'dean' || role === 'sub_admin') return '/admin';
+    if (role === 'admin' || role === 'dean' || role === 'sub_admin' || role === 'hod') return '/admin';
     if (role === 'program_manager') return '/manager';
     return `/${role}`;
   };
@@ -163,7 +163,7 @@ export default function Navbar() {
                   <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
                     user.role === 'dean' || user.role === 'admin'
                       ? 'bg-purple-100 text-purple-700' 
-                      : user.role === 'sub_admin'
+                      : user.role === 'sub_admin' || user.role === 'hod'
                       ? 'bg-blue-100 text-blue-800'
                       : user.role === 'program_manager'
                       ? 'bg-amber-100 text-amber-800'
@@ -173,8 +173,8 @@ export default function Navbar() {
                   }`}>
                     {user.role === 'dean'
                       ? 'Dean'
-                      : user.role === 'sub_admin'
-                      ? 'HOD / Sub-Admin'
+                      : user.role === 'sub_admin' || user.role === 'hod'
+                      ? 'HOD'
                       : user.role === 'program_manager'
                       ? 'Program Mgr'
                       : user.role === 'faculty'

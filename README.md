@@ -112,7 +112,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Institutional Leadership Credentials
 - **Dean (Rank 1 - Administrator)**: `deanengg@yenepoya.edu.in` (Dr. R. G. D'Souza) | Password: `Dean@yset2025`
-- **HOD (Rank 2 - Sub-Admin)**: `hodengg@yenepoya.edu.in` (Dr. Prabhakara B. K) | Password: `HOD@cse2025`
+- **HOD (Rank 2)**: `hodengg@yenepoya.edu.in` (Dr. Prabhakara B. K) | Password: `HOD@cse2025`
 - **Program Manager (Rank 3 - Leading Role)**: `yashwinvshettighar@yenepoya.edu.in` (Mr. Yashwin V Shettighar) | Password: `Proxima@pm2025`
 - *(Faculty and Student cohorts are created via the Admin / Program Manager portals using `@yenepoya.edu.in` addresses)*
 

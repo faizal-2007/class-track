@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS departments (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 2. Profiles (Dean, Sub-Admin HOD, Program Manager, Faculty, Student)
+-- 2. Profiles (Dean, HOD, Program Manager, Faculty, Student)
 CREATE TABLE IF NOT EXISTS profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email VARCHAR(255) NOT NULL UNIQUE,

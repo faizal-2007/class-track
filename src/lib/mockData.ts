@@ -27,11 +27,11 @@ export const INITIAL_PROFILES: Profile[] = [
     password: 'Dean@yset2025',
     created_at: '2024-01-15T09:00:00Z',
   },
-  // 2. HOD (Sub-Admin after Dean)
+  // 2. HOD (Head of Department)
   {
-    id: 'user-subadmin-1',
+    id: 'user-hod-1',
     email: 'hodengg@yenepoya.edu.in',
-    full_name: 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)',
+    full_name: 'Dr. Prabhakara B. K (HOD - CSE)',
     role: 'sub_admin',
     usn_faculty_id: 'YSET-HOD-CSE',
     phone: '+91 98450 23456',

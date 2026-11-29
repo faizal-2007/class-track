@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const routeUser = (profile: Profile) => {
     setUser(profile);
-    if (profile.role === 'admin' || profile.role === 'dean' || profile.role === 'sub_admin') {
+    if (profile.role === 'admin' || profile.role === 'dean' || profile.role === 'sub_admin' || profile.role === 'hod') {
       router.push('/admin');
     } else if (profile.role === 'program_manager') {
       router.push('/manager');
