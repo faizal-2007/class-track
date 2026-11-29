@@ -1,0 +1,90 @@
+import { NextResponse } from 'next/server';
+import { supabaseAdmin, isServerSupabaseConfigured } from '@/lib/supabaseServer';
+
+export async function GET() {
+  if (!isServerSupabaseConfigured || !supabaseAdmin) {
+    return NextResponse.json({
+      success: false,
+      configured: false,
+      message: 'Supabase server environment variables not configured',
+    });
+  }
+
+  try {
+    const [
+      departmentsRes,
+      coursesRes,
+      sectionsRes,
+      profilesRes,
+      docsRes,
+      classesRes,
+      sessionsRes,
+      recordsRes,
+      enrollmentsRes,
+      calendarRes,
+    ] = await Promise.all([
+      supabaseAdmin.from('departments').select('*').order('created_at', { ascending: true }),
+      supabaseAdmin.from('courses').select('*').order('created_at', { ascending: true }),
+      supabaseAdmin.from('sections').select('*').order('created_at', { ascending: true }),
+      supabaseAdmin.from('profiles').select('*').order('created_at', { ascending: true }),
+      supabaseAdmin.from('program_documents').select('*').order('uploaded_at', { ascending: false }),
+      supabaseAdmin.from('classes').select('*').order('created_at', { ascending: true }),
+      supabaseAdmin.from('attendance_sessions').select('*').order('created_at', { ascending: false }),
+      supabaseAdmin.from('attendance_records').select('*').order('marked_at', { ascending: false }),
+      supabaseAdmin.from('enrollments').select('*').order('enrolled_at', { ascending: true }),
+      supabaseAdmin.from('academic_calendar').select('*').order('start_date', { ascending: true }),
+    ]);
+
+    // Map database program_documents into UI ProgramDocument format
+    const programDocs = (docsRes.data || []).map((doc) => {
+      const fileSizeKb = Math.max(1, Math.round(Number(doc.file_size_bytes || 0) / 1024));
+      const fileSizeFormatted = fileSizeKb > 1024
+        ? `${(fileSizeKb / 1024).toFixed(1)} MB`
+        : `${fileSizeKb} KB`;
+
+      let fileUrl = doc.storage_path;
+      if (!fileUrl.startsWith('http') && !fileUrl.startsWith('/')) {
+        const { data: pubData } = supabaseAdmin!.storage
+          .from('classtrack-program-structures')
+          .getPublicUrl(doc.storage_path);
+        fileUrl = pubData?.publicUrl || doc.storage_path;
+      }
+
+      return {
+        id: doc.id,
+        title: doc.title,
+        program: doc.program,
+        academic_year: doc.academic_year,
+        file_name: doc.file_name,
+        file_size: fileSizeFormatted,
+        file_url: fileUrl,
+        uploaded_by_name: 'Academic Head',
+        description: doc.description || '',
+        uploaded_at: doc.uploaded_at,
+      };
+    });
+
+    return NextResponse.json({
+      success: true,
+      configured: true,
+      data: {
+        departments: departmentsRes.data || [],
+        courses: coursesRes.data || [],
+        sections: sectionsRes.data || [],
+        profiles: profilesRes.data || [],
+        programDocs,
+        classes: classesRes.data || [],
+        sessions: sessionsRes.data || [],
+        records: recordsRes.data || [],
+        enrollments: enrollmentsRes.data || [],
+        calendar: calendarRes.data || [],
+      },
+    });
+  } catch (error: any) {
+    console.error('Error in /api/db/sync GET:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Database sync failed' },
+      { status: 500 }
+    );
+  }
+}

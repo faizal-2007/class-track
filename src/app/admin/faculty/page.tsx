@@ -30,11 +30,16 @@ export default function AdminFacultyPage() {
   const [phone, setPhone] = useState('');
 
   useEffect(() => {
-    const profiles = db.getProfiles().filter(p => p.role === 'faculty');
-    setFaculty(profiles);
-    const depts = db.getDepartments();
-    setDepartments(depts);
-    if (depts.length > 0) setDeptId(depts[0].id);
+    const refresh = () => {
+      const profiles = db.getProfiles().filter(p => p.role === 'faculty');
+      setFaculty(profiles);
+      const depts = db.getDepartments();
+      setDepartments(depts);
+      if (depts.length > 0 && !deptId) setDeptId(depts[0].id);
+    };
+    refresh();
+    window.addEventListener('classtrack_data_synced', refresh);
+    return () => window.removeEventListener('classtrack_data_synced', refresh);
   }, []);
 
   const handleAddFaculty = (e: React.FormEvent) => {

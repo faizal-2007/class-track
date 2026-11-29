@@ -78,61 +78,24 @@ export default function ManagerSubjectsPage() {
 
   useEffect(() => {
     void loadData();
+    const handleSync = () => {
+      const c = db.getCourses();
+      setCourses(c);
+      const d = db.getDepartments();
+      setDepartments(d);
+      const fac = db.getProfiles().filter(p => p.role === 'faculty');
+      setFacultyList(fac);
+      setIsCurriculumActive(db.isCurriculumActive());
+      const docs = db.getProgramDocuments();
+      setProgramDocs(docs);
+    };
+    window.addEventListener('classtrack_data_synced', handleSync);
+    return () => window.removeEventListener('classtrack_data_synced', handleSync);
   }, []);
 
   const loadData = async () => {
-    if (isSupabaseConfigured && supabase) {
-      const client = supabase;
-      setPageError('');
-      const [coursesResult, departmentsResult, facultyResult, documentsResult] = await Promise.all([
-        client.from('courses').select('id,code,name,department_id,semester,credits,assigned_faculty_id,elective_group,elective_options,created_at').order('semester').order('code'),
-        client.from('departments').select('id,code,name,created_at').order('code'),
-        client.from('profiles').select('id,email,full_name,role,usn_faculty_id,department_id,phone,created_at').eq('role', 'faculty').order('full_name'),
-        client.from('program_documents').select('id,title,program,academic_year,file_name,file_size_bytes,storage_path,description,uploaded_by,uploaded_at').order('uploaded_at', { ascending: false }),
-      ]);
-      const firstError = coursesResult.error || departmentsResult.error || facultyResult.error || documentsResult.error;
-      if (firstError) {
-        setPageError(`Could not load portal data from Supabase: ${firstError.message}`);
-        return;
-      }
-      const remoteDepartments = (departmentsResult.data || []) as Department[];
-      const remoteFaculty = (facultyResult.data || []) as Profile[];
-      const departmentById = new Map(remoteDepartments.map((department) => [department.id, department]));
-      const facultyById = new Map(remoteFaculty.map((faculty) => [faculty.id, faculty]));
-      const remoteCourses = (coursesResult.data || []).map((course) => ({
-        ...course,
-        credits: course.credits ?? 4,
-        department_code: departmentById.get(course.department_id)?.code,
-        assigned_faculty_name: course.assigned_faculty_id ? facultyById.get(course.assigned_faculty_id)?.full_name : undefined,
-      })) as Course[];
-      const remoteDocuments: ProgramDocument[] = await Promise.all((documentsResult.data || []).map(async (document) => {
-        const { data: signedFile } = await client.storage.from('classtrack-program-structures').createSignedUrl(document.storage_path, 3600);
-        const uploader = remoteFaculty.find((faculty) => faculty.id === document.uploaded_by);
-        return {
-          id: document.id,
-          title: document.title,
-          program: document.program,
-          academic_year: document.academic_year,
-          file_name: document.file_name,
-          file_size: `${Math.max(1, Math.round(document.file_size_bytes / 1024))} KB`,
-          file_size_bytes: document.file_size_bytes,
-          file_url: signedFile?.signedUrl || '',
-          storage_path: document.storage_path,
-          uploaded_by_name: uploader?.full_name || 'Program Manager',
-          uploaded_at: document.uploaded_at,
-          description: document.description || undefined,
-        } as ProgramDocument;
-      }));
-      db.replaceCourses(remoteCourses);
-      db.replaceDepartments(remoteDepartments);
-      db.replaceProgramDocuments(remoteDocuments);
-      setCourses(remoteCourses);
-      setDepartments(remoteDepartments);
-      setFacultyList(remoteFaculty);
-      setProgramDocs(remoteDocuments);
-      if (remoteDepartments.length > 0 && !deptId) setDeptId(remoteDepartments[0].id);
-      return;
-    }
+    setPageError('');
+    await db.syncWithDatabase();
 
     const c = db.getCourses();
     setCourses(c);
@@ -170,33 +133,6 @@ export default function ManagerSubjectsPage() {
     e.preventDefault();
     if (!courseCode || !courseName) return;
 
-    if (isSupabaseConfigured && supabase) {
-      if (!deptId) {
-        setPageError('Choose a department before saving a subject. Supabase requires every course to belong to a department.');
-        return;
-      }
-      const client = supabase;
-      const values = {
-        code: courseCode.trim().toUpperCase(),
-        name: courseName.trim(),
-        department_id: deptId,
-        semester: Number(semesterInput),
-        credits: Number(credits),
-        assigned_faculty_id: assignedFacultyId || null,
-      };
-      const result = editingCourse
-        ? await client.from('courses').update(values).eq('id', editingCourse.id).select().single()
-        : await client.from('courses').insert(values).select().single();
-      if (result.error) {
-        setPageError(`Could not save the subject to Supabase: ${result.error.message}`);
-        return;
-      }
-      setShowAddModal(false);
-      setEditingCourse(null);
-      await loadData();
-      return;
-    }
-
     if (editingCourse) {
       db.updateCourse(editingCourse.id, {
         code: courseCode.toUpperCase(),
@@ -224,16 +160,6 @@ export default function ManagerSubjectsPage() {
 
   const handleDelete = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to delete subject "${name}"?`)) {
-      if (isSupabaseConfigured && supabase) {
-        const client = supabase;
-        const { error } = await client.from('courses').delete().eq('id', id);
-        if (error) {
-          setPageError(`Could not delete the subject from Supabase: ${error.message}`);
-          return;
-        }
-        await loadData();
-        return;
-      }
       db.deleteCourse(id);
       await loadData();
     }
@@ -242,19 +168,9 @@ export default function ManagerSubjectsPage() {
   const handleQuickAssignTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assigningCourse) return;
-    if (isSupabaseConfigured && supabase) {
-      const client = supabase;
-      const { error } = await client.from('courses').update({ assigned_faculty_id: quickTeacherId }).eq('id', assigningCourse.id);
-      if (error) {
-        setPageError(`Could not assign faculty in Supabase: ${error.message}`);
-        return;
-      }
-      setAssigningCourse(null);
-      await loadData();
-      return;
-    }
     db.assignFacultyToCourse(assigningCourse.id, quickTeacherId);
     setAssigningCourse(null);
+    setQuickTeacherId('');
     await loadData();
   };
 

@@ -27,9 +27,14 @@ export default function AdminStudentsPage() {
   const [importSummary, setImportSummary] = useState<string | null>(null);
 
   useEffect(() => {
-    setStudents(db.getProfiles().filter(p => p.role === 'student'));
-    setDepartments(db.getDepartments());
-    setSections(db.getSections());
+    const refresh = () => {
+      setStudents(db.getProfiles().filter(p => p.role === 'student'));
+      setDepartments(db.getDepartments());
+      setSections(db.getSections());
+    };
+    refresh();
+    window.addEventListener('classtrack_data_synced', refresh);
+    return () => window.removeEventListener('classtrack_data_synced', refresh);
   }, []);
 
   const handleBulkImport = (e: React.FormEvent) => {

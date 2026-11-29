@@ -75,6 +75,9 @@ export default function AdminDepartmentsPage() {
 
   useEffect(() => {
     loadAllData();
+    const handleSync = () => loadAllData();
+    window.addEventListener('classtrack_data_synced', handleSync);
+    return () => window.removeEventListener('classtrack_data_synced', handleSync);
   }, []);
 
   const loadAllData = () => {
@@ -276,6 +279,7 @@ export default function AdminDepartmentsPage() {
       const data = await res.json();
       if (data.success && data.document) {
         db.addProgramDocument({
+          id: data.document.id,
           title: data.document.title,
           program: data.document.program as 'ALL' | 'CSE' | 'AIML',
           academic_year: data.document.academic_year,

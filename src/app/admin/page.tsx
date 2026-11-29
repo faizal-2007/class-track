@@ -29,12 +29,17 @@ export default function AdminDashboardPage() {
   const isHOD = user?.role === 'sub_admin' || user?.role === 'hod';
 
   useEffect(() => {
-    const profiles = db.getProfiles();
-    setFacultyCount(profiles.filter(p => p.role === 'faculty').length);
-    setStudentCount(profiles.filter(p => p.role === 'student').length);
-    setDeptCount(db.getDepartments().length);
-    setTotalRecords(db.getAttendanceRecords().length);
-    setIsCurriculumActive(db.isCurriculumActive());
+    const refresh = () => {
+      const profiles = db.getProfiles();
+      setFacultyCount(profiles.filter(p => p.role === 'faculty').length);
+      setStudentCount(profiles.filter(p => p.role === 'student').length);
+      setDeptCount(db.getDepartments().length);
+      setTotalRecords(db.getAttendanceRecords().length);
+      setIsCurriculumActive(db.isCurriculumActive());
+    };
+    refresh();
+    window.addEventListener('classtrack_data_synced', refresh);
+    return () => window.removeEventListener('classtrack_data_synced', refresh);
   }, []);
 
   return (

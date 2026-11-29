@@ -18,7 +18,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [];
 export const INITIAL_PROFILES: Profile[] = [
   // 1. Dean (Head of the Institution / Top Administrator)
   {
-    id: 'user-admin-1',
+    id: '60533b4a-0e93-4835-bd26-e30d11d7d492',
     email: 'deanengg@yenepoya.edu.in',
     full_name: 'Dr. R. G. D\'Souza (Dean)',
     role: 'dean',
@@ -29,7 +29,7 @@ export const INITIAL_PROFILES: Profile[] = [
   },
   // 2. HOD (Head of Department)
   {
-    id: 'user-hod-1',
+    id: '8626794d-b762-4053-87fa-31f6d0291b50',
     email: 'hodengg@yenepoya.edu.in',
     full_name: 'Dr. Prabhakara B. K (HOD - CSE)',
     role: 'sub_admin',
@@ -40,7 +40,7 @@ export const INITIAL_PROFILES: Profile[] = [
   },
   // 3. Program Manager (Leading Role: Proxima EduTech)
   {
-    id: 'user-pm-1',
+    id: 'de9e65e9-dc11-4d28-ad7e-232f0bd40e00',
     email: 'yashwinvshettighar@yenepoya.edu.in',
     full_name: 'Mr. Yashwin V Shettighar (Program Manager)',
     role: 'program_manager',

@@ -24,8 +24,19 @@ import {
   INITIAL_PROGRAM_DOCUMENTS
 } from './mockData';
 
-// Storage keys for browser persistence (Production V3 clean store)
-const STORAGE_PREFIX = 'classtrack_prod_v6_';
+// Storage keys for browser persistence (Production Clean Store)
+const STORAGE_PREFIX = 'classtrack_prod_v7_';
+
+function generateUUID(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 class DataStore {
   private profiles: Profile[] = [...INITIAL_PROFILES];
@@ -43,9 +54,16 @@ class DataStore {
     offerings_description: 'B.Tech CSE and B.Tech AIML',
     academic_year: '2025-26',
   };
+  private isSyncing = false;
 
   constructor() {
     this.loadFromStorage();
+    if (this.isClient()) {
+      // Hydrate from remote Supabase database asynchronously on startup
+      setTimeout(() => {
+        void this.syncWithDatabase();
+      }, 0);
+    }
   }
 
   private isClient() {
@@ -89,6 +107,132 @@ class DataStore {
     }
   }
 
+  // --- Remote Supabase Database Synchronization ---
+  async syncWithDatabase(): Promise<boolean> {
+    if (!this.isClient() || this.isSyncing) return false;
+    this.isSyncing = true;
+    try {
+      const res = await fetch('/api/db/sync');
+      if (!res.ok) return false;
+      const json = await res.json();
+      if (json.success && json.data) {
+        const d = json.data;
+
+        if (Array.isArray(d.departments)) {
+          this.departments = d.departments;
+          this.saveToStorage('departments', this.departments);
+        }
+
+        if (Array.isArray(d.courses)) {
+          this.courses = d.courses;
+          this.saveToStorage('courses', this.courses);
+        }
+
+        if (Array.isArray(d.sections)) {
+          this.sections = d.sections;
+          this.saveToStorage('sections', this.sections);
+        }
+
+        if (Array.isArray(d.profiles) && d.profiles.length > 0) {
+          // Merge remote profiles with existing credentials
+          const existingMap = new Map(this.profiles.map(p => [p.id, p]));
+          this.profiles = d.profiles.map((p: Profile) => {
+            const existing = existingMap.get(p.id);
+            return {
+              ...p,
+              password: existing?.password || p.usn_faculty_id || 'Yenepoya@2025',
+            };
+          });
+          this.saveToStorage('profiles', this.profiles);
+        }
+
+        if (Array.isArray(d.programDocs)) {
+          this.programDocs = d.programDocs;
+          if (this.programDocs.length === 0) {
+            this.curriculumSettings.is_deleted = true;
+          } else {
+            this.curriculumSettings.is_deleted = false;
+          }
+          this.saveToStorage('programDocs', this.programDocs);
+          this.saveToStorage('curriculumSettings', this.curriculumSettings);
+        }
+
+        if (Array.isArray(d.classes)) {
+          this.classes = d.classes;
+          this.saveToStorage('classes', this.classes);
+        }
+
+        if (Array.isArray(d.sessions)) {
+          this.sessions = d.sessions;
+          this.saveToStorage('sessions', this.sessions);
+        }
+
+        if (Array.isArray(d.records)) {
+          this.records = d.records;
+          this.saveToStorage('records', this.records);
+        }
+
+        if (Array.isArray(d.enrollments)) {
+          this.enrollments = d.enrollments;
+          this.saveToStorage('enrollments', this.enrollments);
+        }
+
+        if (Array.isArray(d.calendar)) {
+          this.calendar = d.calendar;
+          this.saveToStorage('calendar', this.calendar);
+        }
+
+        window.dispatchEvent(new CustomEvent('classtrack_data_synced'));
+        return true;
+      }
+    } catch (err) {
+      console.warn('[Sync] Database hydration notice:', err);
+    } finally {
+      this.isSyncing = false;
+    }
+    return false;
+  }
+
+  private dispatchMutation(
+    action: 'insert' | 'update' | 'delete' | 'upsert',
+    table: string,
+    data?: any,
+    id?: string,
+    query?: Record<string, any>
+  ) {
+    if (this.isClient()) {
+      // Dispatch asynchronously in background from browser
+      fetch('/api/db/mutate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, table, data, id, query }),
+      }).catch(err => {
+        console.warn(`[Sync] Remote mutation error for ${table}:`, err);
+      });
+    } else {
+      // Server-side execution inside Next.js API routes
+      try {
+        import('@/lib/supabaseServer').then(({ supabaseAdmin }) => {
+          if (!supabaseAdmin) return;
+          const tableRef = supabaseAdmin.from(table);
+          if (action === 'insert') {
+            void tableRef.insert(data);
+          } else if (action === 'upsert') {
+            void tableRef.upsert(data);
+          } else if (action === 'update') {
+            let b = tableRef.update(data);
+            if (id) b = b.eq('id', id);
+            void b;
+          } else if (action === 'delete') {
+            let b = tableRef.delete();
+            if (id) b = b.eq('id', id);
+            void b;
+          }
+        }).catch(() => {});
+      } catch {}
+    }
+  }
+
   // --- Profiles ---
   getProfiles() {
     return [...this.profiles];
@@ -125,14 +269,27 @@ class DataStore {
   }
 
   addProfile(profile: Omit<Profile, 'id' | 'created_at'>): Profile {
+    const newId = generateUUID();
     const newProfile: Profile = {
       ...profile,
-      id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      id: newId,
       password: profile.password || profile.usn_faculty_id || 'Yenepoya@2025',
       created_at: new Date().toISOString(),
     };
     this.profiles.push(newProfile);
     this.saveToStorage('profiles', this.profiles);
+
+    // Persist to remote Supabase profiles table
+    this.dispatchMutation('insert', 'profiles', {
+      id: newId,
+      email: newProfile.email,
+      full_name: newProfile.full_name,
+      role: newProfile.role,
+      usn_faculty_id: newProfile.usn_faculty_id || null,
+      department_id: newProfile.department_id || null,
+      phone: newProfile.phone || null,
+    });
+
     return newProfile;
   }
 
@@ -141,6 +298,19 @@ class DataStore {
     if (index === -1) return null;
     this.profiles[index] = { ...this.profiles[index], ...updates };
     this.saveToStorage('profiles', this.profiles);
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.full_name !== undefined) dbUpdates.full_name = updates.full_name;
+    if (updates.email !== undefined) dbUpdates.email = updates.email;
+    if (updates.role !== undefined) dbUpdates.role = updates.role;
+    if (updates.usn_faculty_id !== undefined) dbUpdates.usn_faculty_id = updates.usn_faculty_id;
+    if (updates.department_id !== undefined) dbUpdates.department_id = updates.department_id;
+    if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+
+    if (Object.keys(dbUpdates).length > 0) {
+      this.dispatchMutation('update', 'profiles', dbUpdates, id);
+    }
+
     return this.profiles[index];
   }
 
@@ -149,6 +319,7 @@ class DataStore {
     this.profiles = this.profiles.filter(p => p.id !== id);
     if (this.profiles.length !== initialLen) {
       this.saveToStorage('profiles', this.profiles);
+      this.dispatchMutation('delete', 'profiles', undefined, id);
       return true;
     }
     return false;
@@ -179,8 +350,9 @@ class DataStore {
         continue;
       }
       const dept = stu.department_id ? this.departments.find(d => d.id === stu.department_id) : undefined;
+      const newId = generateUUID();
       const newStu: Profile = {
-        id: `user-stu-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        id: newId,
         full_name: stu.full_name,
         email: stu.email,
         role: 'student',
@@ -194,6 +366,16 @@ class DataStore {
       this.profiles.push(newStu);
       added.push(newStu);
 
+      this.dispatchMutation('insert', 'profiles', {
+        id: newId,
+        email: newStu.email,
+        full_name: newStu.full_name,
+        role: 'student',
+        usn_faculty_id: newStu.usn_faculty_id,
+        department_id: newStu.department_id || null,
+        phone: newStu.phone || null,
+      });
+
       if (stu.section_id) {
         this.enrollStudent(newStu.id, stu.section_id);
       }
@@ -202,20 +384,28 @@ class DataStore {
     return added;
   }
 
-  // --- Departments, Courses, Sections ---
+  // --- Departments ---
   getDepartments() {
     return [...this.departments];
   }
 
   addDepartment(code: string, name: string): Department {
+    const newId = generateUUID();
     const dept: Department = {
-      id: `dept-${Date.now()}`,
+      id: newId,
       code: code.toUpperCase(),
       name,
       created_at: new Date().toISOString(),
     };
     this.departments.push(dept);
     this.saveToStorage('departments', this.departments);
+
+    this.dispatchMutation('insert', 'departments', {
+      id: newId,
+      code: dept.code,
+      name: dept.name,
+    });
+
     return dept;
   }
 
@@ -224,6 +414,15 @@ class DataStore {
     if (index === -1) return null;
     this.departments[index] = { ...this.departments[index], ...updates };
     this.saveToStorage('departments', this.departments);
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.code) dbUpdates.code = updates.code.toUpperCase();
+    if (updates.name) dbUpdates.name = updates.name;
+
+    if (Object.keys(dbUpdates).length > 0) {
+      this.dispatchMutation('update', 'departments', dbUpdates, id);
+    }
+
     return this.departments[index];
   }
 
@@ -232,11 +431,13 @@ class DataStore {
     this.departments = this.departments.filter(d => d.id !== id);
     if (this.departments.length !== initialLen) {
       this.saveToStorage('departments', this.departments);
+      this.dispatchMutation('delete', 'departments', undefined, id);
       return true;
     }
     return false;
   }
 
+  // --- Courses ---
   getCourses() {
     return this.courses.map(c => {
       const dept = this.departments.find(d => d.id === c.department_id);
@@ -250,8 +451,9 @@ class DataStore {
       const fac = this.profiles.find(p => p.id === assigned_faculty_id);
       facultyName = fac?.full_name;
     }
+    const newId = generateUUID();
     const course: Course = {
-      id: `course-${Date.now()}`,
+      id: newId,
       code: code.toUpperCase(),
       name,
       department_id,
@@ -263,6 +465,19 @@ class DataStore {
     };
     this.courses.push(course);
     this.saveToStorage('courses', this.courses);
+
+    if (department_id) {
+      this.dispatchMutation('insert', 'courses', {
+        id: newId,
+        code: course.code,
+        name: course.name,
+        department_id: course.department_id,
+        semester: course.semester || 1,
+        credits: course.credits || 3,
+        assigned_faculty_id: course.assigned_faculty_id || null,
+      });
+    }
+
     return course;
   }
 
@@ -275,6 +490,19 @@ class DataStore {
     }
     this.courses[index] = { ...this.courses[index], ...updates };
     this.saveToStorage('courses', this.courses);
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.code) dbUpdates.code = updates.code.toUpperCase();
+    if (updates.name) dbUpdates.name = updates.name;
+    if (updates.department_id) dbUpdates.department_id = updates.department_id;
+    if (updates.semester !== undefined) dbUpdates.semester = updates.semester;
+    if (updates.credits !== undefined) dbUpdates.credits = updates.credits;
+    if (updates.assigned_faculty_id !== undefined) dbUpdates.assigned_faculty_id = updates.assigned_faculty_id;
+
+    if (Object.keys(dbUpdates).length > 0) {
+      this.dispatchMutation('update', 'courses', dbUpdates, id);
+    }
+
     return this.courses[index];
   }
 
@@ -283,6 +511,7 @@ class DataStore {
     this.courses = this.courses.filter(c => c.id !== id);
     if (this.courses.length !== initialLen) {
       this.saveToStorage('courses', this.courses);
+      this.dispatchMutation('delete', 'courses', undefined, id);
       return true;
     }
     return false;
@@ -295,9 +524,12 @@ class DataStore {
     course.assigned_faculty_id = facultyId;
     course.assigned_faculty_name = fac?.full_name;
     this.saveToStorage('courses', this.courses);
+
+    this.dispatchMutation('update', 'courses', { assigned_faculty_id: facultyId }, courseId);
     return course;
   }
 
+  // --- Sections ---
   getSections() {
     return this.sections.map(s => {
       const course = this.courses.find(c => c.id === s.course_id);
@@ -306,8 +538,9 @@ class DataStore {
   }
 
   addSection(course_id: string, name: string, semester: number, academic_year: string): Section {
+    const newId = generateUUID();
     const sec: Section = {
-      id: `sec-${Date.now()}`,
+      id: newId,
       course_id,
       name,
       semester,
@@ -316,6 +549,15 @@ class DataStore {
     };
     this.sections.push(sec);
     this.saveToStorage('sections', this.sections);
+
+    this.dispatchMutation('insert', 'sections', {
+      id: newId,
+      course_id,
+      name,
+      semester,
+      academic_year,
+    });
+
     return sec;
   }
 
@@ -324,6 +566,17 @@ class DataStore {
     if (index === -1) return null;
     this.sections[index] = { ...this.sections[index], ...updates };
     this.saveToStorage('sections', this.sections);
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.name) dbUpdates.name = updates.name;
+    if (updates.semester !== undefined) dbUpdates.semester = updates.semester;
+    if (updates.academic_year) dbUpdates.academic_year = updates.academic_year;
+    if (updates.course_id) dbUpdates.course_id = updates.course_id;
+
+    if (Object.keys(dbUpdates).length > 0) {
+      this.dispatchMutation('update', 'sections', dbUpdates, id);
+    }
+
     return this.sections[index];
   }
 
@@ -332,12 +585,13 @@ class DataStore {
     this.sections = this.sections.filter(s => s.id !== id);
     if (this.sections.length !== initialLen) {
       this.saveToStorage('sections', this.sections);
+      this.dispatchMutation('delete', 'sections', undefined, id);
       return true;
     }
     return false;
   }
 
-  // --- Curriculum Settings (Customizable by Dean / Leadership) ---
+  // --- Curriculum Settings ---
   getCurriculumSettings(): CurriculumSettings {
     return { ...this.curriculumSettings };
   }
@@ -364,11 +618,13 @@ class DataStore {
     if (options?.purgeDocuments) {
       this.programDocs = [];
       this.saveToStorage('programDocs', this.programDocs);
+      this.dispatchMutation('delete', 'program_documents');
     }
 
     if (options?.purgeCourses) {
       this.courses = [];
       this.saveToStorage('courses', this.courses);
+      this.dispatchMutation('delete', 'courses');
     }
 
     return { ...this.curriculumSettings };
@@ -407,8 +663,9 @@ class DataStore {
     if (exists) return exists;
 
     const stu = this.profiles.find(p => p.id === student_id);
+    const newId = generateUUID();
     const enr: Enrollment = {
-      id: `enr-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: newId,
       student_id,
       section_id,
       student_name: stu?.full_name,
@@ -417,6 +674,13 @@ class DataStore {
     };
     this.enrollments.push(enr);
     this.saveToStorage('enrollments', this.enrollments);
+
+    this.dispatchMutation('insert', 'enrollments', {
+      id: newId,
+      student_id,
+      section_id,
+    });
+
     return enr;
   }
 
@@ -426,18 +690,31 @@ class DataStore {
   }
 
   addCalendarEvent(event: Omit<AcademicCalendarItem, 'id'>): AcademicCalendarItem {
+    const newId = generateUUID();
     const item: AcademicCalendarItem = {
       ...event,
-      id: `cal-${Date.now()}`,
+      id: newId,
     };
     this.calendar.push(item);
     this.saveToStorage('calendar', this.calendar);
+
+    this.dispatchMutation('insert', 'academic_calendar', {
+      id: newId,
+      title: item.title,
+      type: item.type,
+      start_date: item.start_date,
+      end_date: item.end_date,
+      description: item.description || null,
+      department_id: item.department_id || null,
+    });
+
     return item;
   }
 
   deleteCalendarEvent(id: string) {
     this.calendar = this.calendar.filter(c => c.id !== id);
     this.saveToStorage('calendar', this.calendar);
+    this.dispatchMutation('delete', 'academic_calendar', undefined, id);
   }
 
   // --- Classes ---
@@ -449,7 +726,6 @@ class DataStore {
     }
 
     if (student_id) {
-      // Find sections student is enrolled in
       const enrolledSectionIds = this.enrollments
         .filter(e => e.student_id === student_id)
         .map(e => e.section_id);
@@ -486,12 +762,27 @@ class DataStore {
   }
 
   addClass(classData: Omit<ClassSession, 'id'>): ClassSession {
+    const newId = generateUUID();
     const newClass: ClassSession = {
       ...classData,
-      id: `class-${Date.now()}`,
+      id: newId,
     };
     this.classes.push(newClass);
     this.saveToStorage('classes', this.classes);
+
+    this.dispatchMutation('insert', 'classes', {
+      id: newId,
+      section_id: newClass.section_id,
+      faculty_id: newClass.faculty_id,
+      room: newClass.room,
+      class_date: newClass.class_date,
+      start_time: newClass.start_time,
+      end_time: newClass.end_time,
+      is_recurring: newClass.is_recurring ?? false,
+      day_of_week: newClass.day_of_week ?? null,
+      topic: newClass.topic || null,
+    });
+
     return newClass;
   }
 
@@ -505,15 +796,15 @@ class DataStore {
     late_threshold_minutes?: number;
     refresh_interval_seconds?: number;
   }): AttendanceSession {
-    // Close any prior active session for this class
     this.sessions.forEach(s => {
       if (s.class_id === data.class_id) {
         s.is_active = false;
       }
     });
 
+    const newId = generateUUID();
     const session: AttendanceSession = {
-      id: `session-${Date.now()}`,
+      id: newId,
       class_id: data.class_id,
       session_token: data.session_token,
       numeric_code: data.numeric_code,
@@ -527,6 +818,19 @@ class DataStore {
 
     this.sessions.push(session);
     this.saveToStorage('sessions', this.sessions);
+
+    this.dispatchMutation('insert', 'attendance_sessions', {
+      id: newId,
+      class_id: session.class_id,
+      session_token: session.session_token,
+      numeric_code: session.numeric_code,
+      expires_at: session.expires_at,
+      is_active: session.is_active,
+      allow_late: session.allow_late,
+      late_threshold_minutes: session.late_threshold_minutes,
+      refresh_interval_seconds: session.refresh_interval_seconds,
+    });
+
     return session;
   }
 
@@ -534,10 +838,10 @@ class DataStore {
     const session = this.sessions.find(s => s.class_id === classId && s.is_active);
     if (!session) return null;
 
-    // Check if expired
     if (new Date().getTime() > new Date(session.expires_at).getTime()) {
       session.is_active = false;
       this.saveToStorage('sessions', this.sessions);
+      this.dispatchMutation('update', 'attendance_sessions', { is_active: false }, session.id);
       return null;
     }
     return session;
@@ -548,6 +852,7 @@ class DataStore {
     if (session) {
       session.is_active = false;
       this.saveToStorage('sessions', this.sessions);
+      this.dispatchMutation('update', 'attendance_sessions', { is_active: false }, sessionId);
     }
     return session;
   }
@@ -557,6 +862,7 @@ class DataStore {
     if (session) {
       session.session_token = newToken;
       this.saveToStorage('sessions', this.sessions);
+      this.dispatchMutation('update', 'attendance_sessions', { session_token: newToken }, sessionId);
     }
     return session;
   }
@@ -576,7 +882,6 @@ class DataStore {
       return { success: false, message: 'Student profile not found.' };
     }
 
-    // Find session by token or numeric 6-digit code
     const session = this.sessions.find(s =>
       s.is_active && (s.session_token === tokenOrCode || s.numeric_code === tokenOrCode)
     );
@@ -585,14 +890,13 @@ class DataStore {
       return { success: false, message: 'Invalid or inactive attendance session code.' };
     }
 
-    // Server-side expiry check
     if (now.getTime() > new Date(session.expires_at).getTime()) {
       session.is_active = false;
       this.saveToStorage('sessions', this.sessions);
+      this.dispatchMutation('update', 'attendance_sessions', { is_active: false }, session.id);
       return { success: false, message: 'This attendance session has already expired.' };
     }
 
-    // Check enrollment in the class's section
     const classItem = this.classes.find(c => c.id === session.class_id);
     if (!classItem) {
       return { success: false, message: 'Class for this session not found.' };
@@ -605,7 +909,6 @@ class DataStore {
       return { success: false, message: 'You are not enrolled in this section/class.' };
     }
 
-    // Check duplicate
     const alreadyMarked = this.records.some(
       r => r.session_id === session.id && r.student_id === studentId
     );
@@ -613,14 +916,14 @@ class DataStore {
       return { success: false, message: 'Attendance already recorded for this session.' };
     }
 
-    // Determine present or late
     const sessionStart = new Date(session.created_at).getTime();
     const elapsedMinutes = (now.getTime() - sessionStart) / (1000 * 60);
     const status = (session.allow_late && elapsedMinutes > session.late_threshold_minutes) ? 'late' : 'present';
     const method = tokenOrCode.length === 6 ? 'numeric_code' : 'qr_scan';
 
+    const newId = generateUUID();
     const record: AttendanceRecord = {
-      id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: newId,
       session_id: session.id,
       class_id: session.class_id,
       student_id: studentId,
@@ -635,6 +938,16 @@ class DataStore {
 
     this.records.unshift(record);
     this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('insert', 'attendance_records', {
+      id: newId,
+      session_id: session.id,
+      student_id: studentId,
+      status,
+      verification_method: method,
+      ip_address: record.ip_address,
+      user_agent: record.user_agent,
+    });
 
     return {
       success: true,
@@ -661,10 +974,17 @@ class DataStore {
       this.records[existingIndex].status = status;
       this.records[existingIndex].verification_method = 'manual_faculty';
       this.saveToStorage('records', this.records);
+
+      this.dispatchMutation('update', 'attendance_records', {
+        status,
+        verification_method: 'manual_faculty',
+      }, this.records[existingIndex].id);
+
       return this.records[existingIndex];
     } else {
+      const newId = generateUUID();
       const newRec: AttendanceRecord = {
-        id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        id: newId,
         session_id: sessionId,
         class_id: session?.class_id,
         student_id: studentId,
@@ -676,6 +996,15 @@ class DataStore {
       };
       this.records.unshift(newRec);
       this.saveToStorage('records', this.records);
+
+      this.dispatchMutation('insert', 'attendance_records', {
+        id: newId,
+        session_id: sessionId,
+        student_id: studentId,
+        status,
+        verification_method: 'manual_faculty',
+      });
+
       return newRec;
     }
   }
@@ -708,11 +1037,10 @@ class DataStore {
     const relevantClasses = this.classes.filter(c => enrolledSectionIds.includes(c.section_id));
     const studentRecords = this.records.filter(r => r.student_id === studentId && (r.status === 'present' || r.status === 'late'));
 
-    const totalClasses = relevantClasses.length || 1; // avoid division by 0
+    const totalClasses = relevantClasses.length || 1;
     const attended = studentRecords.length;
     const percentage = Math.round((attended / totalClasses) * 100);
 
-    // Subject breakdown
     const courseMap = new Map<string, { total: number; attended: number; courseCode: string; courseName: string }>();
 
     relevantClasses.forEach(cls => {
@@ -774,11 +1102,13 @@ class DataStore {
     this.curriculumSettings.is_deleted = true;
     this.saveToStorage('curriculumSettings', this.curriculumSettings);
     this.saveToStorage('programDocs', this.programDocs);
+    this.dispatchMutation('delete', 'program_documents');
   }
 
   clearCourses() {
     this.courses = [];
     this.saveToStorage('courses', this.courses);
+    this.dispatchMutation('delete', 'courses');
   }
 
   replaceCourses(courses: Course[]) {
@@ -800,16 +1130,31 @@ class DataStore {
     this.saveToStorage('programDocs', this.programDocs);
   }
 
-  addProgramDocument(data: Omit<ProgramDocument, 'id' | 'uploaded_at'>): ProgramDocument {
+  addProgramDocument(data: Omit<ProgramDocument, 'id' | 'uploaded_at'> & { id?: string }): ProgramDocument {
     this.curriculumSettings.is_deleted = false;
     this.saveToStorage('curriculumSettings', this.curriculumSettings);
+    const docId = data.id || generateUUID();
     const newDoc: ProgramDocument = {
       ...data,
-      id: `doc-prog-${Date.now()}`,
+      id: docId,
       uploaded_at: new Date().toISOString(),
     };
     this.programDocs.unshift(newDoc);
     this.saveToStorage('programDocs', this.programDocs);
+
+    // If not already inserted by upload API route, insert row
+    this.dispatchMutation('upsert', 'program_documents', {
+      id: docId,
+      title: newDoc.title,
+      program: newDoc.program,
+      academic_year: newDoc.academic_year,
+      file_name: newDoc.file_name,
+      file_size_bytes: 1024 * 100,
+      storage_path: newDoc.file_name,
+      description: newDoc.description || null,
+      uploaded_by: 'de9e65e9-dc11-4d28-ad7e-232f0bd40e00',
+    });
+
     return newDoc;
   }
 
@@ -822,6 +1167,7 @@ class DataStore {
         this.saveToStorage('curriculumSettings', this.curriculumSettings);
       }
       this.saveToStorage('programDocs', this.programDocs);
+      this.dispatchMutation('delete', 'program_documents', undefined, id);
       return true;
     }
     return false;
