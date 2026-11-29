@@ -21,11 +21,13 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     full_name VARCHAR(255) NOT NULL,
     role VARCHAR(30) NOT NULL CHECK (role IN ('dean', 'sub_admin', 'hod', 'admin', 'program_manager', 'faculty', 'student')),
     usn_faculty_id VARCHAR(50) UNIQUE,
+    campus_id VARCHAR(50),
     department_id UUID REFERENCES public.departments(id) ON DELETE SET NULL,
     phone VARCHAR(20),
     avatar_url TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS campus_id VARCHAR(50);
 
 -- 3. Courses Table (Curriculum Subjects)
 CREATE TABLE IF NOT EXISTS public.courses (

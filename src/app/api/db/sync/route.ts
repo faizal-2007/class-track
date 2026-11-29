@@ -64,6 +64,11 @@ export async function GET() {
       };
     });
 
+    const profiles = (profilesRes.data || []).map((p: any) => ({
+      ...p,
+      campus_id: p.campus_id || (p.avatar_url?.startsWith('campus_id:') ? p.avatar_url.replace('campus_id:', '') : (p.role === 'student' && p.usn_faculty_id ? `YEN-${p.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}` : undefined)),
+    }));
+
     return NextResponse.json({
       success: true,
       configured: true,
@@ -71,7 +76,7 @@ export async function GET() {
         departments: departmentsRes.data || [],
         courses: coursesRes.data || [],
         sections: sectionsRes.data || [],
-        profiles: profilesRes.data || [],
+        profiles,
         programDocs,
         classes: classesRes.data || [],
         sessions: sessionsRes.data || [],

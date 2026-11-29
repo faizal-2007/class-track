@@ -6,6 +6,7 @@ export interface Profile {
   full_name: string;
   role: UserRole;
   usn_faculty_id?: string;
+  campus_id?: string;
   department_id?: string;
   department_name?: string;
   phone?: string;

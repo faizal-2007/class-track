@@ -44,8 +44,9 @@ export default function AdminStudentsPage() {
     const lines = csvText.trim().split('\n');
     const parsedStudents: Array<{
       full_name: string;
-      email: string;
+      email?: string;
       usn_faculty_id: string;
+      campus_id?: string;
       department_id?: string;
       phone?: string;
       section_id?: string;
@@ -56,18 +57,71 @@ export default function AdminStudentsPage() {
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
-      if (!line || (i === 0 && line.toLowerCase().includes('usn'))) continue; // skip header
-      const parts = line.split(',').map(p => p.replace(/"/g, '').trim());
-      if (parts.length >= 3) {
-        parsedStudents.push({
-          full_name: parts[0],
-          usn_faculty_id: parts[1],
-          email: parts[2],
-          phone: parts[3] || '',
-          department_id: defaultDept,
-          section_id: defaultSection,
-        });
+      if (!line) continue;
+      const lower = line.toLowerCase();
+      if (i === 0 && (lower.includes('usn') || lower.includes('name') || lower.includes('campus'))) {
+        continue; // skip header
       }
+      const parts = line.split(',').map(p => p.replace(/"/g, '').trim());
+      if (parts.length < 2) continue;
+
+      let usn = '';
+      let campusId = '';
+      let name = '';
+      let phone = '';
+      let deptNameOrCode = '';
+      let email = '';
+
+      if (parts.length >= 5) {
+        // Format: USN, Campus ID, Name, Phone number, Department
+        usn = parts[0];
+        campusId = parts[1];
+        name = parts[2];
+        phone = parts[3];
+        deptNameOrCode = parts[4];
+      } else if (parts.length === 4) {
+        if (parts[0].match(/^[0-9]/) || parts[0].toLowerCase().startsWith('4ye') || parts[0].toLowerCase().startsWith('yu')) {
+          usn = parts[0];
+          campusId = parts[1];
+          name = parts[2];
+          phone = parts[3];
+        } else {
+          name = parts[0];
+          usn = parts[1];
+          email = parts[2];
+          phone = parts[3];
+        }
+      } else if (parts.length === 3) {
+        name = parts[0];
+        usn = parts[1];
+        email = parts[2];
+      }
+
+      let deptId = defaultDept;
+      if (deptNameOrCode) {
+        const matched = departments.find(d => 
+          d.code.toLowerCase() === deptNameOrCode.toLowerCase() || 
+          d.name.toLowerCase().includes(deptNameOrCode.toLowerCase())
+        );
+        if (matched) deptId = matched.id;
+      }
+
+      if (!campusId && usn) {
+        campusId = `YEN-${usn.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}`;
+      }
+      if (!email) {
+        email = `${usn ? usn.toLowerCase().replace(/[^a-z0-9]/g, '') : name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
+      }
+
+      parsedStudents.push({
+        full_name: name || usn,
+        usn_faculty_id: usn,
+        campus_id: campusId,
+        email,
+        phone,
+        department_id: deptId,
+        section_id: defaultSection,
+      });
     }
 
     const added = db.bulkAddStudents(parsedStudents);
@@ -76,10 +130,10 @@ export default function AdminStudentsPage() {
     setCsvText('');
   };
 
-  const sampleCsvTemplate = `Full Name,USN,Email,Phone
-Zaid Ahmed,4YE21CS099,zaid.ahmed@yenepoya.edu.in,+91 9845011111
-Mariam Khan,4YE21CS100,mariam.khan@yenepoya.edu.in,+91 9845022222
-Tanvi Shetty,4YE21CS101,tanvi.shetty@yenepoya.edu.in,+91 9845033333`;
+  const sampleCsvTemplate = `USN,Campus ID,Name,Phone number,Department
+4YE21CS099,YEN21CS099,Zaid Ahmed,+91 9845011111,CSE
+4YE21CS100,YEN21CS100,Mariam Khan,+91 9845022222,CSE
+4YE21CS101,YEN21CS101,Tanvi Shetty,+91 9845033333,AIML`;
 
   const downloadSampleTemplate = () => {
     const blob = new Blob([sampleCsvTemplate], { type: 'text/csv' });
@@ -91,8 +145,11 @@ Tanvi Shetty,4YE21CS101,tanvi.shetty@yenepoya.edu.in,+91 9845033333`;
   };
 
   const filteredStudents = students.filter(s => {
+    const campusId = s.campus_id || `YEN-${s.usn_faculty_id ? s.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : ''}`;
     const matchesSearch = s.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (s.usn_faculty_id && s.usn_faculty_id.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      campusId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.phone && s.phone.includes(searchQuery)) ||
       s.email.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDept = selectedDept === 'all' || s.department_id === selectedDept;
     return matchesSearch && matchesDept;
@@ -166,38 +223,48 @@ Tanvi Shetty,4YE21CS101,tanvi.shetty@yenepoya.edu.in,+91 9845033333`;
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[10px]">
                 <th className="py-3 px-4">USN</th>
-                <th className="py-3 px-4">Full Name</th>
-                <th className="py-3 px-4">Institutional Email</th>
+                <th className="py-3 px-4">Campus ID</th>
+                <th className="py-3 px-4">Name</th>
+                <th className="py-3 px-4">Phone number</th>
                 <th className="py-3 px-4">Department</th>
-                <th className="py-3 px-4">Contact Phone</th>
-                <th className="py-3 px-4">Enrolled Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredStudents.map((s) => (
-                <tr key={s.id} className="hover:bg-blue-50/20 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">
-                    {s.usn_faculty_id}
-                  </td>
-                  <td className="py-3 px-4 font-bold text-gray-900">
-                    {s.full_name}
-                  </td>
-                  <td className="py-3 px-4 text-gray-600">
-                    {s.email}
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] text-[10px] font-bold">
-                      {s.department_name || 'CSE'}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-gray-500 font-mono text-[11px]">
-                    {s.phone || 'N/A'}
-                  </td>
-                  <td className="py-3 px-4 text-gray-400 text-[11px]">
-                    {new Date(s.created_at).toLocaleDateString()}
+              {filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-gray-400">
+                    No student records found. Use &quot;Bulk Import via CSV&quot; above to enroll cohorts.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredStudents.map((s) => {
+                  const campusId = s.campus_id || `YEN-${s.usn_faculty_id ? s.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : s.id.slice(0, 6).toUpperCase()}`;
+                  const deptName = s.department_name || departments.find(d => d.id === s.department_id)?.name || departments.find(d => d.id === s.department_id)?.code || 'CSE';
+                  return (
+                    <tr key={s.id} className="hover:bg-blue-50/20 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">
+                        {s.usn_faculty_id || 'N/A'}
+                      </td>
+                      <td className="py-3 px-4 font-mono">
+                        <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-800 text-[11px] font-semibold border border-gray-200">
+                          {campusId}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-bold text-gray-900">
+                        {s.full_name}
+                      </td>
+                      <td className="py-3 px-4 text-gray-600 font-mono text-[11px]">
+                        {s.phone || 'N/A'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2.5 py-0.5 rounded bg-blue-50 text-[#1e3a8a] text-[10px] font-bold border border-blue-100">
+                          {deptName}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -220,7 +287,7 @@ Tanvi Shetty,4YE21CS101,tanvi.shetty@yenepoya.edu.in,+91 9845033333`;
               </button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
-              Paste comma-separated student rows (Full Name, USN, Email, Phone) or upload a CSV file.
+              Paste comma-separated student rows (USN, Campus ID, Name, Phone number, Department) or upload a CSV file.
             </p>
 
             {importSummary && (
@@ -238,7 +305,7 @@ Tanvi Shetty,4YE21CS101,tanvi.shetty@yenepoya.edu.in,+91 9845033333`;
                 <textarea
                   rows={6}
                   required
-                  placeholder={`Zaid Ahmed, 4YE21CS099, zaid.ahmed@yenepoya.edu.in, +91 9845011111\nMariam Khan, 4YE21CS100, mariam.khan@yenepoya.edu.in, +91 9845022222`}
+                  placeholder={`4YE21CS099, YEN21CS099, Zaid Ahmed, +91 9845011111, CSE\n4YE21CS100, YEN21CS100, Mariam Khan, +91 9845022222, CSE\n4YE21CS101, YEN21CS101, Tanvi Shetty, +91 9845033333, AIML`}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
                   className="w-full text-xs font-mono p-3 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"

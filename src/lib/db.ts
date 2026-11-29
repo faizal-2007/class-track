@@ -343,20 +343,23 @@ class DataStore {
     };
   }
 
-  bulkAddStudents(students: Array<{ full_name: string; email: string; usn_faculty_id: string; department_id?: string; phone?: string; section_id?: string }>) {
+  bulkAddStudents(students: Array<{ full_name: string; email?: string; usn_faculty_id: string; campus_id?: string; department_id?: string; phone?: string; section_id?: string }>) {
     const added: Profile[] = [];
     for (const stu of students) {
-      if (this.profiles.some(p => p.email.toLowerCase() === stu.email.toLowerCase() || p.usn_faculty_id === stu.usn_faculty_id)) {
+      if (this.profiles.some(p => (stu.email && p.email.toLowerCase() === stu.email.toLowerCase()) || (stu.usn_faculty_id && p.usn_faculty_id === stu.usn_faculty_id))) {
         continue;
       }
       const dept = stu.department_id ? this.departments.find(d => d.id === stu.department_id) : undefined;
       const newId = generateUUID();
+      const generatedCampusId = stu.campus_id || `YEN-${stu.usn_faculty_id ? stu.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : newId.slice(0, 6).toUpperCase()}`;
+      const generatedEmail = stu.email || `${stu.usn_faculty_id ? stu.usn_faculty_id.toLowerCase().replace(/[^a-z0-9]/g, '') : stu.full_name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
       const newStu: Profile = {
         id: newId,
         full_name: stu.full_name,
-        email: stu.email,
+        email: generatedEmail,
         role: 'student',
         usn_faculty_id: stu.usn_faculty_id,
+        campus_id: generatedCampusId,
         department_id: stu.department_id,
         department_name: dept?.name,
         phone: stu.phone || '',
@@ -374,6 +377,7 @@ class DataStore {
         usn_faculty_id: newStu.usn_faculty_id,
         department_id: newStu.department_id || null,
         phone: newStu.phone || null,
+        avatar_url: `campus_id:${generatedCampusId}`,
       });
 
       if (stu.section_id) {
