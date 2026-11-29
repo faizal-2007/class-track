@@ -12,13 +12,13 @@ ON CONFLICT (id) DO NOTHING;
 -- 2. Profiles (Institutional Governance: 1. Dean, 2. HOD Sub-Admin, 3. Program Manager)
 INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id, phone) VALUES
 -- 1. Dean (Head of Institution)
-('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean)', 'dean', 'YSET-DEAN-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
+('22222222-2222-2222-2222-222222222001', 'deanengg@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean)', 'dean', 'YSET-DEAN-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
 
 -- 2. HOD (Sub-Admin after Dean)
-('22222222-2222-2222-2222-222222222002', 'dr.prabhakara@yenepoya.edu.in', 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)', 'sub_admin', 'YSET-HOD-CSE', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
+('22222222-2222-2222-2222-222222222002', 'hodengg@yenepoya.edu.in', 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)', 'sub_admin', 'YSET-HOD-CSE', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
 
 -- 3. Program Manager (Leading Role: Proxima EduTech)
-('22222222-2222-2222-2222-222222222010', 'yashwin.shettighar@proxima.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999')
+('22222222-2222-2222-2222-222222222010', 'yashwinvshettighar@yenepoya.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999')
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. Courses (Official 8-Semester Curriculum Roadmap for Proxima EduTech - CSE & AIML)

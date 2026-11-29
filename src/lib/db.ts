@@ -22,7 +22,7 @@ import {
 } from './mockData';
 
 // Storage keys for browser persistence (Production V3 clean store)
-const STORAGE_PREFIX = 'classtrack_prod_v3_';
+const STORAGE_PREFIX = 'classtrack_prod_v4_';
 
 class DataStore {
   private profiles: Profile[] = [...INITIAL_PROFILES];

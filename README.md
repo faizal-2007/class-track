@@ -110,14 +110,11 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## Demo Credentials (1-Click Login available on `/login`)
-- **Administrator**: `admin@yenepoya.edu.in` (Dr. R. G. D'Souza - Dean)
-- **Program Manager**: `yashwin.shettighar@proxima.edu.in` (Mr. Yashwin V Shettighar - Program Manager)
-- **Faculty 1**: `dr.prabhakara@yenepoya.edu.in` (Dr. Prabhakara B. K - HOD of Computer Science)
-- **Faculty 2**: `prof.rohit@yenepoya.edu.in` (Prof. Rohit Shenoy - Faculty AIML)
-- **Student 1**: `mohammed.faizan@yenepoya.edu.in` (Mohammed Faizan - 4YE21CS045)
-- **Student 2**: `ayesha.siddeeq@yenepoya.edu.in` (Ayesha Siddeeq - 4YE21CS012)
-- *(Plus 8 additional enrolled student profiles)*
+## Institutional Leadership Credentials
+- **Dean (Rank 1 - Administrator)**: `deanengg@yenepoya.edu.in` (Dr. R. G. D'Souza) | Password: `Dean@yset2025`
+- **HOD (Rank 2 - Sub-Admin)**: `hodengg@yenepoya.edu.in` (Dr. Prabhakara B. K) | Password: `HOD@cse2025`
+- **Program Manager (Rank 3 - Leading Role)**: `yashwinvshettighar@yenepoya.edu.in` (Mr. Yashwin V Shettighar) | Password: `Proxima@pm2025`
+- *(Faculty and Student cohorts are created via the Admin / Program Manager portals using `@yenepoya.edu.in` addresses)*
 
 ---
 

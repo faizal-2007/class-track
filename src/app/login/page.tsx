@@ -77,7 +77,7 @@ export default function LoginPage() {
           <div className="mb-5">
             <h2 className="text-xl font-bold text-gray-900 tracking-tight">Institutional Sign In</h2>
             <p className="text-xs text-gray-500 mt-1">
-              Sign in with your verified Yenepoya or Proxima institutional credentials.
+              Sign in with your verified Yenepoya institutional credentials.
             </p>
           </div>
 
@@ -85,7 +85,7 @@ export default function LoginPage() {
             {/* Email Field */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Institutional Email ID
+                Institutional Email ID (@yenepoya.edu.in)
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
@@ -94,7 +94,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@yenepoya.edu.in or @proxima.edu.in"
+                  placeholder="name@yenepoya.edu.in"
                   className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
               </div>
@@ -187,11 +187,11 @@ export default function LoginPage() {
 
             {showSetupHint && (
               <div className="mt-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-[11px] text-gray-600 space-y-2">
-                <p className="font-semibold text-[#1e3a8a]">Registered Institutional Accounts:</p>
+                <p className="font-semibold text-[#1e3a8a]">Registered Institutional Accounts (@yenepoya.edu.in):</p>
                 <div className="space-y-1 font-mono text-[10px]">
-                  <div>• <strong>Dean (Dr. R. G. D&apos;Souza)</strong>: <code className="text-blue-900">admin@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Dean@yset2025</code></div>
-                  <div>• <strong>HOD - CSE (Dr. Prabhakara B. K)</strong>: <code className="text-blue-900">dr.prabhakara@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">HOD@cse2025</code></div>
-                  <div>• <strong>Program Manager (Mr. Yashwin V Shettighar)</strong>: <code className="text-blue-900">yashwin.shettighar@proxima.edu.in</code> | Pass: <code className="text-gray-700">Proxima@pm2025</code></div>
+                  <div>• <strong>Dean (Dr. R. G. D&apos;Souza)</strong>: <code className="text-blue-900">deanengg@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Dean@yset2025</code></div>
+                  <div>• <strong>HOD - CSE (Dr. Prabhakara B. K)</strong>: <code className="text-blue-900">hodengg@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">HOD@cse2025</code></div>
+                  <div>• <strong>Program Manager (Mr. Yashwin V Shettighar)</strong>: <code className="text-blue-900">yashwinvshettighar@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Proxima@pm2025</code></div>
                 </div>
                 <p className="text-[10px] text-gray-500 italic pt-1">
                   Faculty and student cohorts will be granted access upon real data import via the Admin/Manager portals.
@@ -230,7 +230,7 @@ export default function LoginPage() {
                 <p className="font-bold text-gray-900 mb-1">Official Support Contact:</p>
                 <p><strong>Program Manager:</strong> Mr. Yashwin V Shettighar</p>
                 <p><strong>EduTech Operations:</strong> Proxima &amp; YSET</p>
-                <p><strong>Email:</strong> <a href="mailto:yashwin.shettighar@proxima.edu.in" className="text-blue-600 underline">yashwin.shettighar@proxima.edu.in</a></p>
+                <p><strong>Email:</strong> <a href="mailto:yashwinvshettighar@yenepoya.edu.in" className="text-blue-600 underline">yashwinvshettighar@yenepoya.edu.in</a></p>
               </div>
               <p className="text-[11px] text-gray-500">
                 Your Program Manager or HOD can generate and dispatch a direct 1-time password reset link to your verified institutional email.

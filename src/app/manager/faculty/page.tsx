@@ -303,7 +303,7 @@ export default function ManagerFacultyPage() {
                 <input
                   type="email"
                   required
-                  placeholder="e.g. dr.prabhakara@yenepoya.edu.in"
+                  placeholder="e.g. hodengg@yenepoya.edu.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
