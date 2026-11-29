@@ -17,13 +17,20 @@ import {
   Search, 
   AlertCircle,
   Copy,
-  Check
+  Check,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  X
 } from 'lucide-react';
 
 export default function ManagerFacultyPage() {
   const [faculty, setFaculty] = useState<Profile[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterDept, setFilterDept] = useState('all');
+  const [sortField, setSortField] = useState<'full_name' | 'usn_faculty_id' | 'department_name'>('full_name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   
   // Modals
   const [showAddModal, setShowAddModal] = useState(false);
@@ -125,11 +132,35 @@ export default function ManagerFacultyPage() {
     }
   };
 
-  const filteredFaculty = faculty.filter(f => 
-    f.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    f.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (f.usn_faculty_id && f.usn_faculty_id.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const toggleSort = (field: typeof sortField) => {
+    if (sortField === field) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortField(field); setSortDir('asc'); }
+  };
+
+  const SortIcon = ({ field }: { field: typeof sortField }) =>
+    sortField !== field
+      ? <ArrowUpDown className="w-3 h-3 text-gray-400 inline ml-1" />
+      : sortDir === 'asc'
+        ? <ArrowUp className="w-3 h-3 text-[#1e3a8a] inline ml-1" />
+        : <ArrowDown className="w-3 h-3 text-[#1e3a8a] inline ml-1" />;
+
+  const filteredFaculty = faculty
+    .filter((f) => {
+      const matchesSearch =
+        f.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        f.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (f.usn_faculty_id && f.usn_faculty_id.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesDept = filterDept === 'all' || f.department_id === filterDept;
+      return matchesSearch && matchesDept;
+    })
+    .sort((a, b) => {
+      let aVal = '', bVal = '';
+      if (sortField === 'full_name') { aVal = a.full_name; bVal = b.full_name; }
+      else if (sortField === 'usn_faculty_id') { aVal = a.usn_faculty_id || ''; bVal = b.usn_faculty_id || ''; }
+      else if (sortField === 'department_name') { aVal = a.department_name || ''; bVal = b.department_name || ''; }
+      const cmp = aVal.localeCompare(bVal);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
 
   return (
     <div className="space-y-6">
@@ -187,21 +218,76 @@ export default function ManagerFacultyPage() {
         </div>
       )}
 
-      {/* Search & Counter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] flex items-center justify-between shadow-xs">
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="Search by faculty name, email, or ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-hidden focus:border-[#1e3a8a]"
-          />
+      {/* Search, Filter & Sort Bar */}
+      <div className="bg-white rounded-xl border border-[var(--border-grey)] shadow-xs">
+        <div className="p-3 flex flex-col sm:flex-row gap-3 items-center">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder="Search by name, email, or faculty ID..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-hidden focus:border-[#1e3a8a]"
+            />
+          </div>
+
+          <select
+            value={filterDept}
+            onChange={(e) => setFilterDept(e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden min-w-[160px]"
+          >
+            <option value="all">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>{d.code} – {d.name}</option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ArrowUpDown className="w-3.5 h-3.5 text-gray-400" />
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as typeof sortField)}
+              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden"
+            >
+              <option value="full_name">Sort: Name</option>
+              <option value="usn_faculty_id">Sort: Staff ID</option>
+              <option value="department_name">Sort: Department</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              className={`p-1.5 rounded-lg border transition-colors ${
+                sortDir === 'asc'
+                  ? 'border-blue-200 bg-blue-50 text-[#1e3a8a]'
+                  : 'border-orange-200 bg-orange-50 text-orange-700'
+              }`}
+            >
+              {sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          <span className="text-[11px] text-gray-400 shrink-0 hidden sm:block">
+            {filteredFaculty.length} / {faculty.length} faculty
+          </span>
         </div>
-        <span className="text-xs text-gray-400 hidden sm:block">
-          {filteredFaculty.length} faculty staff members
-        </span>
+
+        {(filterDept !== 'all' || searchQuery) && (
+          <div className="px-3 pb-2.5 flex flex-wrap gap-1.5">
+            {searchQuery && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200 rounded-full px-2 py-0.5">
+                Search: &ldquo;{searchQuery}&rdquo;
+                <button onClick={() => setSearchQuery('')} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
+              </span>
+            )}
+            {filterDept !== 'all' && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full px-2 py-0.5">
+                Dept: {departments.find(d => d.id === filterDept)?.code}
+                <button onClick={() => setFilterDept('all')} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Faculty Cards Grid */}
