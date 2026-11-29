@@ -23,15 +23,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  const getSupabaseProfile = async (id: string): Promise<Profile | null> => {
-    if (!supabase) return null;
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id,email,full_name,role,usn_faculty_id,department_id,phone,avatar_url,created_at')
-      .eq('id', id)
-      .maybeSingle();
-    if (error || !data) return null;
-    return data as Profile;
+  const getSupabaseProfile = async (userObj: { id: string; email?: string; user_metadata?: Record<string, unknown>; created_at?: string }): Promise<Profile | null> => {
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id,email,full_name,role,usn_faculty_id,department_id,phone,avatar_url,created_at')
+          .eq('id', userObj.id)
+          .maybeSingle();
+        if (!error && data) return data as Profile;
+      } catch {
+        // Fall back below if table not yet created
+      }
+    }
+
+    // Fallback: match by email in local store
+    if (userObj.email) {
+      const match = db.getProfiles().find(p => p.email.toLowerCase() === userObj.email?.toLowerCase());
+      if (match) return match;
+    }
+
+    // Fallback: construct from Supabase Auth user_metadata
+    if (userObj.user_metadata?.full_name) {
+      return {
+        id: userObj.id,
+        email: userObj.email || '',
+        full_name: String(userObj.user_metadata.full_name),
+        role: (userObj.user_metadata.role as UserRole) || 'faculty',
+        created_at: userObj.created_at || new Date().toISOString(),
+      };
+    }
+
+    return null;
   };
 
   const routeUser = (profile: Profile) => {
@@ -54,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const restoreSession = async () => {
         const { data: { session } } = await client.auth.getSession();
         if (session?.user) {
-          const profile = await getSupabaseProfile(session.user.id);
+          const profile = await getSupabaseProfile(session.user);
           if (active) setUser(profile);
         }
         if (active) setIsLoading(false);
@@ -66,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         window.setTimeout(() => {
-          void getSupabaseProfile(session.user.id).then((profile) => {
+          void getSupabaseProfile(session.user).then((profile) => {
             if (active) setUser(profile);
           });
         }, 0);
@@ -103,7 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error || !data.user) {
         return { success: false, error: error?.message || 'Supabase sign in failed.' };
       }
-      const profile = await getSupabaseProfile(data.user.id);
+      const profile = await getSupabaseProfile(data.user);
       if (!profile) {
         await supabase.auth.signOut();
         return { success: false, error: 'This Supabase account has no matching Class Track profile. Ask an administrator to provision it.' };
