@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { Course, Department, Profile } from '@/types';
+import { Course, Department, Profile, ProgramDocument } from '@/types';
 import { 
   ArrowLeft, 
   Plus, 
@@ -11,17 +11,22 @@ import {
   Edit3, 
   Trash2, 
   UserCheck, 
-  UserX, 
   Search, 
-  CheckCircle, 
   Layers,
-  GraduationCap
+  FileText,
+  UploadCloud,
+  Download,
+  Eye,
+  FileCheck,
+  X,
+  AlertCircle
 } from 'lucide-react';
 
 export default function ManagerSubjectsPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [facultyList, setFacultyList] = useState<Profile[]>([]);
+  const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('all');
   const [selectedSemesterFilter, setSelectedSemesterFilter] = useState('all');
@@ -29,8 +34,9 @@ export default function ManagerSubjectsPage() {
   // Modals
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [showUploadModal, setShowUploadModal] = useState(false);
 
-  // Form states
+  // Subject Form states
   const [courseCode, setCourseCode] = useState('');
   const [courseName, setCourseName] = useState('');
   const [deptId, setDeptId] = useState('');
@@ -41,6 +47,15 @@ export default function ManagerSubjectsPage() {
   // Quick Assign Teacher Modal
   const [assigningCourse, setAssigningCourse] = useState<Course | null>(null);
   const [quickTeacherId, setQuickTeacherId] = useState('');
+
+  // PDF Upload states
+  const [docTitle, setDocTitle] = useState('B.Tech CSE & AIML Scheme of Teaching & Syllabus');
+  const [docProgram, setDocProgram] = useState<'ALL' | 'CSE' | 'AIML'>('ALL');
+  const [docAcademicYear, setDocAcademicYear] = useState('2025-26');
+  const [docDescription, setDocDescription] = useState('Official approved 8-semester curriculum roadmap and course structures.');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   useEffect(() => {
     loadData();
@@ -54,6 +69,8 @@ export default function ManagerSubjectsPage() {
     if (d.length > 0 && !deptId) setDeptId(d[0].id);
     const fac = db.getProfiles().filter(p => p.role === 'faculty');
     setFacultyList(fac);
+    const docs = db.getProgramDocuments();
+    setProgramDocs(docs);
   };
 
   const handleOpenAdd = () => {
@@ -120,6 +137,97 @@ export default function ManagerSubjectsPage() {
     loadData();
   };
 
+  // PDF Document Handling
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        setUploadError('Only PDF files (.pdf) are permitted.');
+        setSelectedFile(null);
+        return;
+      }
+      setSelectedFile(file);
+      setUploadError('');
+    }
+  };
+
+  const handleUploadDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile) {
+      setUploadError('Please select an official Program Structure PDF file to upload.');
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('title', docTitle.trim() || selectedFile.name.replace('.pdf', ''));
+      formData.append('program', docProgram);
+      formData.append('academicYear', docAcademicYear);
+
+      const res = await fetch('/api/manager/upload-document', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (data.success && data.document) {
+        db.addProgramDocument({
+          title: data.document.title,
+          program: data.document.program as 'ALL' | 'CSE' | 'AIML',
+          academic_year: data.document.academic_year,
+          file_name: data.document.file_name,
+          file_size: data.document.file_size,
+          file_url: data.document.file_url,
+          uploaded_by_name: 'Mr. Yashwin V Shettighar (Program Manager)',
+          description: docDescription.trim(),
+        });
+        loadData();
+        setShowUploadModal(false);
+        setSelectedFile(null);
+      } else {
+        throw new Error(data.error || 'Upload error');
+      }
+    } catch {
+      // Fallback: Read as base64 Data URL for persistent browser execution
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64Url = reader.result as string;
+        const fileSizeKb = Math.max(1, Math.round(selectedFile.size / 1024));
+        const fileSizeFormatted = fileSizeKb > 1024 
+          ? `${(fileSizeKb / 1024).toFixed(1)} MB` 
+          : `${fileSizeKb} KB`;
+
+        db.addProgramDocument({
+          title: docTitle.trim() || selectedFile.name.replace('.pdf', ''),
+          program: docProgram,
+          academic_year: docAcademicYear,
+          file_name: selectedFile.name,
+          file_size: fileSizeFormatted,
+          file_url: base64Url,
+          uploaded_by_name: 'Mr. Yashwin V Shettighar (Program Manager)',
+          description: docDescription.trim(),
+        });
+        loadData();
+        setShowUploadModal(false);
+        setSelectedFile(null);
+      };
+      reader.readAsDataURL(selectedFile);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleDeleteDoc = (id: string, title: string) => {
+    if (confirm(`Are you sure you want to remove the program structure document: "${title}"?`)) {
+      db.deleteProgramDocument(id);
+      loadData();
+    }
+  };
+
   const filteredCourses = courses.filter(c => {
     const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -131,6 +239,7 @@ export default function ManagerSubjectsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <Link
@@ -141,23 +250,147 @@ export default function ManagerSubjectsPage() {
             <span>Manager Hub</span>
           </Link>
           <h1 className="text-2xl font-black text-[#1e3a8a] tracking-tight">
-            Curriculum Subjects &amp; Teacher Assignment
+            Curriculum Subjects &amp; Program Structure
           </h1>
           <p className="text-xs text-gray-500">
-            Add/edit/delete subjects and designate lead faculty instructors across B.Tech CSE and B.Tech AIML.
+            Upload official PDF program roadmaps, manage subjects, and designate faculty instructors across B.Tech CSE and B.Tech AIML.
           </p>
         </div>
 
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Subject</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => {
+              setUploadError('');
+              setSelectedFile(null);
+              setShowUploadModal(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1e3a8a] text-white font-bold text-xs hover:bg-blue-900 transition-all shadow-md"
+          >
+            <UploadCloud className="w-4 h-4" />
+            <span>Upload Program Structure (PDF)</span>
+          </button>
+
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Subject</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* Official Program Structure Documents (PDF) Section */}
+      <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-blue-50 text-[#1e3a8a] rounded-xl border border-blue-100">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-gray-900">
+                  Official Program Structure &amp; Scheme of Teaching (PDF)
+                </h2>
+                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  {programDocs.length} Active {programDocs.length === 1 ? 'Scheme' : 'Schemes'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Official curriculum roadmap uploaded by Program Manager (Mr. Yashwin V Shettighar) for Yenepoya &amp; Proxima cohorts.
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              setUploadError('');
+              setSelectedFile(null);
+              setShowUploadModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold transition-colors"
+          >
+            <UploadCloud className="w-3.5 h-3.5 text-[#1e3a8a]" />
+            <span>Upload New Version</span>
+          </button>
+        </div>
+
+        {/* Document Cards */}
+        <div className="grid md:grid-cols-2 gap-4 mt-4">
+          {programDocs.map((doc) => (
+            <div 
+              key={doc.id}
+              className="p-4 rounded-xl border border-gray-200 hover:border-[#1e3a8a] bg-gradient-to-br from-white to-gray-50/50 transition-all shadow-xs flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-[#1e3a8a]">
+                      {doc.program === 'ALL' ? 'CSE & AIML' : `B.Tech ${doc.program}`}
+                    </span>
+                    <span className="text-[10px] font-bold text-gray-500">
+                      AY {doc.academic_year}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-gray-400 bg-white px-2 py-0.5 rounded border border-gray-100">
+                    {doc.file_size}
+                  </span>
+                </div>
+
+                <h3 className="text-xs font-bold text-gray-900 mt-2 line-clamp-1">
+                  {doc.title}
+                </h3>
+                {doc.description && (
+                  <p className="text-[11px] text-gray-500 mt-1 line-clamp-2 leading-relaxed">
+                    {doc.description}
+                  </p>
+                )}
+
+                <div className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-600 bg-blue-50/40 p-2 rounded-lg border border-blue-50">
+                  <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-mono text-[10px] truncate">{doc.file_name}</span>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                <div className="text-[10px] text-gray-400">
+                  By {doc.uploaded_by_name}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <a
+                    href={doc.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>View PDF</span>
+                  </a>
+                  <a
+                    href={doc.file_url}
+                    download={doc.file_name}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
+                  {programDocs.length > 1 && (
+                    <button
+                      onClick={() => handleDeleteDoc(doc.id, doc.title)}
+                      className="p-1 text-gray-400 hover:text-red-600 rounded-lg transition-colors"
+                      title="Delete document"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Filter and Search Bar for Subjects */}
       <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] flex flex-col sm:flex-row gap-3 items-center justify-between shadow-xs">
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
@@ -198,224 +431,396 @@ export default function ManagerSubjectsPage() {
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
             selectedSemesterFilter === 'all'
               ? 'bg-[#1e3a8a] text-white shadow-xs'
-              : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
           }`}
         >
-          All Semesters (1 - 8)
+          All (Sem 1 - 8)
         </button>
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
-          const semCount = courses.filter((c) => c.semester === sem).length;
-          const isSelected = selectedSemesterFilter === String(sem);
-          return (
-            <button
-              key={sem}
-              onClick={() => setSelectedSemesterFilter(String(sem))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                isSelected
-                  ? 'bg-[#1e3a8a] text-white shadow-xs'
-                  : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
-              }`}
-            >
-              <span>Sem {sem}</span>
-              {sem === 3 && (
-                <span className={`text-[9px] px-1 py-0.2 rounded font-black uppercase ${
-                  isSelected ? 'bg-[#92d40e] text-black' : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                  Current
-                </span>
-              )}
-              {semCount > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {semCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+          <button
+            key={sem}
+            onClick={() => setSelectedSemesterFilter(String(sem))}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+              selectedSemesterFilter === String(sem)
+                ? 'bg-[#1e3a8a] text-white shadow-xs'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+            }`}
+          >
+            Sem {sem}
+          </button>
+        ))}
       </div>
 
-      {/* Subjects Table */}
+      {/* Courses Table */}
       <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[#1e3a8a]" />
+            <h2 className="text-sm font-bold text-gray-900">
+              Curriculum Subjects Roster ({filteredCourses.length})
+            </h2>
+          </div>
+          <span className="text-[11px] text-gray-500">
+            Roadmap 25-26 Scheme (Proxima &amp; YSET)
+          </span>
+        </div>
+
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-4">Subject Code</th>
-                <th className="py-3 px-4">Subject Title</th>
-                <th className="py-3 px-4">Semester</th>
-                <th className="py-3 px-4">Program Track</th>
-                <th className="py-3 px-4">Credits</th>
-                <th className="py-3 px-4">Assigned Teacher</th>
+          <table className="w-full text-left text-xs">
+            <thead className="bg-gray-50 border-b border-gray-100 text-gray-600 font-semibold uppercase tracking-wider">
+              <tr>
+                <th className="py-3 px-4">Code</th>
+                <th className="py-3 px-4">Subject Name</th>
+                <th className="py-3 px-4">Program &amp; Sem</th>
+                <th className="py-3 px-4 text-center">Credits</th>
+                <th className="py-3 px-4">Lead Teacher / Faculty</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredCourses.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-gray-400">
-                    No subjects found matching the selected filters.
+                  <td colSpan={6} className="py-8 text-center text-gray-400">
+                    No subjects match your filters.
                   </td>
                 </tr>
               ) : (
-                filteredCourses.map((c) => (
-                  <tr key={c.id} className="hover:bg-blue-50/20 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-[#1e3a8a]">
-                      {c.code}
-                    </td>
-                    <td className="py-3.5 px-4 font-bold text-gray-900">
-                      {c.name}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-[11px] font-bold border border-slate-200">
-                        Sem {c.semester || '-'}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] text-[10px] font-bold">
-                        {c.department_code || 'B.Tech CSE'}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-gray-600">
-                      {c.credits} Credits
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {c.assigned_faculty_name ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[11px] font-bold border border-emerald-200">
-                            <UserCheck className="w-3 h-3 text-emerald-600" />
-                            <span>{c.assigned_faculty_name}</span>
-                          </span>
+                filteredCourses.map((c) => {
+                  const dept = departments.find(d => d.id === c.department_id);
+                  const isAssigned = !!c.assigned_faculty_name;
+                  return (
+                    <tr key={c.id} className="hover:bg-gray-50/80 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">
+                        {c.code}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-gray-900">
+                        {c.name}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1e3a8a]">
+                          {dept?.code || 'CSE'} • Sem {c.semester || '-'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center font-bold text-gray-700">
+                        {c.credits}
+                      </td>
+                      <td className="py-3 px-4">
+                        {isAssigned ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span className="font-bold text-gray-900">{c.assigned_faculty_name}</span>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setAssigningCourse(c);
+                              setQuickTeacherId('');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
+                          >
+                            <UserCheck className="w-3 h-3" />
+                            <span>Assign Teacher</span>
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => {
                               setAssigningCourse(c);
                               setQuickTeacherId(c.assigned_faculty_id || '');
                             }}
-                            className="text-[10px] text-blue-600 hover:underline"
+                            className="p-1.5 text-gray-500 hover:text-[#1e3a8a] rounded-md hover:bg-gray-100 transition-colors"
+                            title="Assign / Reassign Teacher"
                           >
-                            Change
+                            <UserCheck className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleOpenEdit(c)}
+                            className="p-1.5 text-gray-500 hover:text-[#1e3a8a] rounded-md hover:bg-gray-100 transition-colors"
+                            title="Edit Subject"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(c.id, c.name)}
+                            className="p-1.5 text-gray-400 hover:text-red-600 rounded-md hover:bg-gray-100 transition-colors"
+                            title="Delete Subject"
+                          >
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            setAssigningCourse(c);
-                            setQuickTeacherId(facultyList[0]?.id || '');
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-bold border border-amber-200 hover:bg-amber-100 transition-colors"
-                        >
-                          <UserX className="w-3 h-3 text-amber-600" />
-                          <span>Assign Teacher</span>
-                        </button>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => handleOpenEdit(c)}
-                          title="Edit subject"
-                          className="p-1.5 text-gray-500 hover:text-[#1e3a8a] hover:bg-gray-100 rounded-md transition-colors"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(c.id, c.name)}
-                          title="Delete subject"
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Add / Edit Subject Modal */}
-      {(showAddModal || editingCourse) && (
+      {/* Upload Program Structure PDF Modal */}
+      {showUploadModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
-            <h3 className="text-base font-bold text-gray-900 mb-1">
-              {editingCourse ? 'Edit Subject Curriculum' : 'Add New Subject'}
-            </h3>
-            <p className="text-xs text-gray-500 mb-4">
-              Enter subject code, academic title, and assign the lead course instructor.
-            </p>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-gray-200">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-blue-50 text-[#1e3a8a] rounded-lg">
+                  <UploadCloud className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">
+                    Upload Program Structure (PDF)
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Publish the official academic roadmap to the portal
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowUploadModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-            <form onSubmit={handleSaveCourse} className="space-y-4">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-1">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Code</label>
+            <form onSubmit={handleUploadDoc} className="space-y-4 mt-4">
+              {uploadError && (
+                <div className="p-3 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Document Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                  placeholder="e.g. CSE & AIML Program Structure 25-26"
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Academic Program
+                  </label>
+                  <select
+                    value={docProgram}
+                    onChange={(e) => setDocProgram(e.target.value as 'ALL' | 'CSE' | 'AIML')}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  >
+                    <option value="ALL">Both CSE &amp; AIML (Common)</option>
+                    <option value="CSE">B.Tech Computer Science (CSE)</option>
+                    <option value="AIML">B.Tech AI &amp; Machine Learning (AIML)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Academic Year
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="BPCC3001"
-                    value={courseCode}
-                    onChange={(e) => setCourseCode(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 font-mono focus:outline-hidden focus:border-[#1e3a8a]"
-                  />
-                </div>
-                <div className="col-span-1">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Semester</label>
-                  <select
-                    value={semesterInput}
-                    onChange={(e) => setSemesterInput(Number(e.target.value))}
+                    value={docAcademicYear}
+                    onChange={(e) => setDocAcademicYear(e.target.value)}
+                    placeholder="e.g. 2025-26"
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                      <option key={s} value={s}>Sem {s}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-span-1">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Credits</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={credits}
-                    onChange={(e) => setCredits(Number(e.target.value))}
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Subject Title</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Description / Scheme Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={docDescription}
+                  onChange={(e) => setDocDescription(e.target.value)}
+                  placeholder="e.g. 8-semester curriculum roadmap and course credits for Proxima cohorts."
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              {/* PDF File Picker */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Select Program Structure File (.PDF)
+                </label>
+                <div className="mt-1 flex justify-center px-4 pt-4 pb-4 border-2 border-dashed border-gray-300 hover:border-[#1e3a8a] rounded-xl transition-colors bg-gray-50/50">
+                  <div className="space-y-1 text-center">
+                    <FileText className="mx-auto h-8 w-8 text-[#1e3a8a]" />
+                    <div className="flex text-xs text-gray-600 justify-center">
+                      <label className="relative cursor-pointer font-bold text-[#1e3a8a] hover:underline">
+                        <span>Choose a PDF file</span>
+                        <input
+                          type="file"
+                          accept=".pdf,application/pdf"
+                          onChange={handleFileChange}
+                          className="sr-only"
+                        />
+                      </label>
+                      <p className="pl-1">or drag and drop</p>
+                    </div>
+                    <p className="text-[10px] text-gray-400">PDF up to 25MB</p>
+                  </div>
+                </div>
+
+                {selectedFile && (
+                  <div className="mt-2.5 p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2 text-emerald-800 font-semibold truncate">
+                      <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="truncate">{selectedFile.name}</span>
+                      <span className="text-[10px] text-emerald-600 font-mono">
+                        ({Math.round(selectedFile.size / 1024)} KB)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFile(null)}
+                      className="text-gray-400 hover:text-gray-600 ml-2"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowUploadModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUploading || !selectedFile}
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs flex items-center gap-2 disabled:opacity-50"
+                >
+                  {isUploading ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <span>Uploading PDF...</span>
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud className="w-4 h-4" />
+                      <span>Publish PDF to Portal</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Subject Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+            <h3 className="text-base font-bold text-gray-900 mb-1">
+              {editingCourse ? 'Edit Subject' : 'Add New Subject'}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+              Configure curriculum course details and assign teaching faculty.
+            </p>
+
+            <form onSubmit={handleSaveCourse} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Subject Code
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Distributed Database Systems"
+                  placeholder="e.g. BCS301"
+                  value={courseCode}
+                  onChange={(e) => setCourseCode(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Subject Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Data Structures and Applications"
                   value={courseName}
                   onChange={(e) => setCourseName(e.target.value)}
                   className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Program Track</label>
-                <select
-                  value={deptId}
-                  onChange={(e) => setDeptId(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
-                >
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>{d.code} - {d.name}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Program
+                  </label>
+                  <select
+                    value={deptId}
+                    onChange={(e) => setDeptId(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                    required
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>{d.code}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Semester (1 - 8)
+                  </label>
+                  <select
+                    value={semesterInput}
+                    onChange={(e) => setSemesterInput(Number(e.target.value))}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                      <option key={s} value={s}>Semester {s}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Assign Teacher (Faculty)</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Credits
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  required
+                  value={credits}
+                  onChange={(e) => setCredits(Number(e.target.value))}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Assign Lead Faculty
+                </label>
                 <select
                   value={assignedFacultyId}
                   onChange={(e) => setAssignedFacultyId(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
                 >
                   <option value="">-- No Teacher Assigned Yet --</option>
                   {facultyList.map((f) => (

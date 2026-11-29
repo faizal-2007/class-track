@@ -7,7 +7,8 @@ import {
   AcademicCalendarItem, 
   ClassSession, 
   AttendanceSession, 
-  AttendanceRecord 
+  AttendanceRecord,
+  ProgramDocument 
 } from '@/types';
 import { buildRoadmapCourses } from './curriculumData';
 
@@ -114,3 +115,19 @@ export const INITIAL_CALENDAR: AcademicCalendarItem[] = [
 
 export const INITIAL_CLASSES: ClassSession[] = [];
 export const INITIAL_ATTENDANCE_RECORDS: AttendanceRecord[] = [];
+
+// Official Program Structure Documents uploaded by Program Manager
+export const INITIAL_PROGRAM_DOCUMENTS: ProgramDocument[] = [
+  {
+    id: 'doc-prog-1',
+    title: 'B.Tech CSE & AIML Scheme of Teaching & Examinations (2025-26)',
+    program: 'ALL',
+    academic_year: '2025-26',
+    file_name: 'CSE_Program_Structure_25-26.pdf',
+    file_size: '235 KB',
+    file_url: '/documents/CSE_Program_Structure_25-26.pdf',
+    uploaded_by_name: 'Mr. Yashwin V Shettighar (Program Manager)',
+    uploaded_at: '2025-08-20T10:00:00Z',
+    description: 'Official 8-semester curriculum roadmap and course structures approved for Proxima EduTech cohorts.',
+  },
+];

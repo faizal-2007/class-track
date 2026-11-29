@@ -136,3 +136,16 @@ export interface AttendanceStats {
     isLow: boolean;
   }[];
 }
+
+export interface ProgramDocument {
+  id: string;
+  title: string;
+  program: 'CSE' | 'AIML' | 'ALL';
+  academic_year: string;
+  file_name: string;
+  file_size: string;
+  file_url: string; // URL path or base64 data URL
+  uploaded_by_name: string;
+  uploaded_at: string;
+  description?: string;
+}

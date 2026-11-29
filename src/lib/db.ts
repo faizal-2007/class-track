@@ -8,7 +8,8 @@ import {
   ClassSession, 
   AttendanceSession, 
   AttendanceRecord,
-  AttendanceStats
+  AttendanceStats,
+  ProgramDocument
 } from '@/types';
 import { 
   INITIAL_PROFILES, 
@@ -18,7 +19,8 @@ import {
   INITIAL_ENROLLMENTS, 
   INITIAL_CALENDAR, 
   INITIAL_CLASSES, 
-  INITIAL_ATTENDANCE_RECORDS 
+  INITIAL_ATTENDANCE_RECORDS,
+  INITIAL_PROGRAM_DOCUMENTS
 } from './mockData';
 
 // Storage keys for browser persistence (Production V3 clean store)
@@ -34,6 +36,7 @@ class DataStore {
   private classes: ClassSession[] = [...INITIAL_CLASSES];
   private sessions: AttendanceSession[] = [];
   private records: AttendanceRecord[] = [...INITIAL_ATTENDANCE_RECORDS];
+  private programDocs: ProgramDocument[] = [...INITIAL_PROGRAM_DOCUMENTS];
 
   constructor() {
     this.loadFromStorage();
@@ -60,6 +63,7 @@ class DataStore {
       this.classes = getStored('classes') || [...INITIAL_CLASSES];
       this.sessions = getStored('sessions') || [];
       this.records = getStored('records') || [];
+      this.programDocs = getStored('programDocs') || [...INITIAL_PROGRAM_DOCUMENTS];
     } catch (e) {
       console.warn('LocalStorage access issue:', e);
     }
@@ -658,6 +662,32 @@ class DataStore {
       isLowAttendance: percentage < 75,
       courseBreakdown,
     };
+  }
+
+  // --- Program Structure Documents (PDFs) ---
+  getProgramDocuments(): ProgramDocument[] {
+    return [...this.programDocs];
+  }
+
+  addProgramDocument(data: Omit<ProgramDocument, 'id' | 'uploaded_at'>): ProgramDocument {
+    const newDoc: ProgramDocument = {
+      ...data,
+      id: `doc-prog-${Date.now()}`,
+      uploaded_at: new Date().toISOString(),
+    };
+    this.programDocs.unshift(newDoc);
+    this.saveToStorage('programDocs', this.programDocs);
+    return newDoc;
+  }
+
+  deleteProgramDocument(id: string): boolean {
+    const prevLen = this.programDocs.length;
+    this.programDocs = this.programDocs.filter(d => d.id !== id);
+    if (this.programDocs.length !== prevLen) {
+      this.saveToStorage('programDocs', this.programDocs);
+      return true;
+    }
+    return false;
   }
 
   // Reset to initial demo seed

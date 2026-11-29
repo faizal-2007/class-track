@@ -14,8 +14,13 @@ import {
   Plus, 
   CheckCircle2, 
   Briefcase,
-  GraduationCap
+  GraduationCap,
+  FileText,
+  UploadCloud,
+  Download,
+  Eye
 } from 'lucide-react';
+import { ProgramDocument } from '@/types';
 
 export default function ProgramManagerDashboard() {
   const { user } = useAuth();
@@ -23,6 +28,7 @@ export default function ProgramManagerDashboard() {
   const [studentCount, setStudentCount] = useState(0);
   const [coursesCount, setCoursesCount] = useState(0);
   const [assignedCount, setAssignedCount] = useState(0);
+  const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
 
   useEffect(() => {
     const profiles = db.getProfiles();
@@ -31,6 +37,7 @@ export default function ProgramManagerDashboard() {
     const crs = db.getCourses();
     setCoursesCount(crs.length);
     setAssignedCount(crs.filter(c => c.assigned_faculty_id).length);
+    setProgramDocs(db.getProgramDocuments());
   }, []);
 
   return (
@@ -120,6 +127,49 @@ export default function ProgramManagerDashboard() {
           <p className="text-[11px] text-gray-400 mt-1">Faculty &amp; student resets enabled</p>
         </div>
       </div>
+
+      {/* Program Structure PDF Live Banner */}
+      {programDocs.length > 0 && (
+        <div className="bg-gradient-to-r from-blue-50 to-emerald-50/40 p-4 rounded-2xl border border-blue-200/60 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-white text-[#1e3a8a] shadow-xs border border-blue-100">
+              <FileText className="w-5 h-5 text-[#1e3a8a]" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-[#1e3a8a] text-white">
+                  Active Scheme PDF
+                </span>
+                <span className="text-xs font-bold text-gray-900">
+                  {programDocs[0].title}
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                {programDocs[0].file_name} ({programDocs[0].file_size}) • AY {programDocs[0].academic_year} • Uploaded by {programDocs[0].uploaded_by_name}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <a
+              href={programDocs[0].file_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg bg-white text-[#1e3a8a] font-bold text-xs hover:bg-blue-50 transition-colors border border-blue-200 flex items-center gap-1.5 shadow-xs"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>View PDF</span>
+            </a>
+            <Link
+              href="/manager/subjects"
+              className="px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white font-bold text-xs hover:bg-blue-900 transition-colors flex items-center gap-1.5 shadow-xs"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Upload / Replace</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Action Panels Grid */}
       <div className="grid md:grid-cols-3 gap-6">

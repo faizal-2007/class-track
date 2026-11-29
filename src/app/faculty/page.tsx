@@ -15,17 +15,21 @@ import {
   ArrowRight,
   BookOpen,
   MapPin,
-  Sparkles
+  Sparkles,
+  FileText
 } from 'lucide-react';
+import { ProgramDocument } from '@/types';
 
 export default function FacultyDashboard() {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [activeSessionsMap, setActiveSessionsMap] = useState<Record<string, AttendanceSession | null>>({});
   const [todayString, setTodayString] = useState('Today');
+  const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
 
   useEffect(() => {
     setTodayString(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' }));
+    setProgramDocs(db.getProgramDocuments());
     if (user) {
       const facClasses = db.getClasses(user.id);
       setClasses(facClasses);
@@ -57,7 +61,18 @@ export default function FacultyDashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {programDocs.length > 0 && (
+            <a
+              href={programDocs[0].file_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md flex items-center gap-1.5"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Program Structure (PDF)</span>
+            </a>
+          )}
           <Link
             href="/faculty/classes"
             className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-colors border border-white/20"

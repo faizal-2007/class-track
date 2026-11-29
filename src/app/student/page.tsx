@@ -15,17 +15,21 @@ import {
   AlertCircle, 
   ArrowRight,
   TrendingUp,
-  MapPin
+  MapPin,
+  FileText
 } from 'lucide-react';
+import { ProgramDocument } from '@/types';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState<AttendanceStats | null>(null);
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [dateDisplay, setDateDisplay] = useState('Today');
+  const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
 
   useEffect(() => {
     setDateDisplay(new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
+    setProgramDocs(db.getProgramDocuments());
     if (user && user.role === 'student') {
       const studentStats = db.getStudentStats(user.id);
       setStats(studentStats);
@@ -56,13 +60,26 @@ export default function StudentDashboard() {
           </p>
         </div>
 
-        <Link
-          href="/student/scan"
-          className="shrink-0 flex items-center gap-3 px-6 py-3.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-sm hover:bg-[#85c20c] hover:scale-102 transition-all shadow-md"
-        >
-          <QrCode className="w-5 h-5" />
-          <span>Scan Attendance QR</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {programDocs.length > 0 && (
+            <a
+              href={programDocs[0].file_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-colors border border-white/20 shadow-xs"
+            >
+              <FileText className="w-4 h-4 text-[#92d40e]" />
+              <span>Program Structure (PDF)</span>
+            </a>
+          )}
+          <Link
+            href="/student/scan"
+            className="shrink-0 flex items-center gap-3 px-6 py-3.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-sm hover:bg-[#85c20c] hover:scale-102 transition-all shadow-md"
+          >
+            <QrCode className="w-5 h-5" />
+            <span>Scan Attendance QR</span>
+          </Link>
+        </div>
       </div>
 
       {/* Mandatory <75% University Warning */}
