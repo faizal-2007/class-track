@@ -22,8 +22,10 @@ import {
   FileCheck,
   X,
   AlertCircle,
-  AlertTriangle
+  AlertTriangle,
+  Sparkles
 } from 'lucide-react';
+import SyllabusUploader from '@/components/SyllabusUploader';
 
 type ImportedSubject = {
   code: string;
@@ -50,6 +52,7 @@ export default function ManagerSubjectsPage() {
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showImportReview, setShowImportReview] = useState(false);
+  const [showAutoFill, setShowAutoFill] = useState(false);
 
   // Subject Form states
   const [courseCode, setCourseCode] = useState('');
@@ -296,6 +299,14 @@ export default function ManagerSubjectsPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
+            onClick={() => setShowAutoFill(!showAutoFill)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-700 text-white font-bold text-xs hover:opacity-95 transition-all shadow-md"
+          >
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <span>{showAutoFill ? 'Hide Syllabus Auto-Fill' : 'Gemini PDF Auto-Fill'}</span>
+          </button>
+
+          <button
             onClick={() => {
               setUploadError('');
               setSelectedFile(null);
@@ -316,6 +327,15 @@ export default function ManagerSubjectsPage() {
           </button>
         </div>
       </div>
+
+      {/* Gemini Syllabus Auto-Fill Section */}
+      {showAutoFill && (
+        <SyllabusUploader
+          onSaved={() => {
+            void loadData();
+          }}
+        />
+      )}
 
       {/* Official Program Structure & Curriculum Schemes (PDF) Section */}
       <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-5 shadow-xs">
