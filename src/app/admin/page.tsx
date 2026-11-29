@@ -46,7 +46,7 @@ export default function AdminDashboardPage() {
           <p className="text-xs text-blue-100 mt-1 flex items-center gap-2">
             <span>Signed in as: <strong>{user?.full_name}</strong></span>
             <span>•</span>
-            <span>Admin Designation: <strong>Principal / Academic Controller</strong></span>
+            <span>Admin Designation: <strong>Dean / Academic Controller</strong></span>
           </p>
         </div>
 

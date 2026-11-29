@@ -22,7 +22,7 @@ export const INITIAL_PROFILES: Profile[] = [
   {
     id: 'user-admin-1',
     email: 'admin@yenepoya.edu.in',
-    full_name: 'Dr. Gangadhara Rao',
+    full_name: 'Dr. R. G. D\'Souza',
     role: 'admin',
     usn_faculty_id: 'YSET-ADM-01',
     department_id: 'dept-cse',
@@ -33,8 +33,8 @@ export const INITIAL_PROFILES: Profile[] = [
   // 2 Faculty
   {
     id: 'user-fac-1',
-    email: 'dr.kavitha@yenepoya.edu.in',
-    full_name: 'Dr. Kavitha Mahesh',
+    email: 'dr.prabhakara@yenepoya.edu.in',
+    full_name: 'Dr. Prabhakara B. K',
     role: 'faculty',
     usn_faculty_id: 'YSET-FAC-042',
     department_id: 'dept-cse',
@@ -269,7 +269,7 @@ export const INITIAL_CLASSES: ClassSession[] = [
     course_code: '21CS51',
     course_name: 'Software Engineering & Agile',
     faculty_id: 'user-fac-1',
-    faculty_name: 'Dr. Kavitha Mahesh',
+    faculty_name: 'Dr. Prabhakara B. K',
     room: 'LH-302',
     class_date: getTodayStr(),
     start_time: '09:30',
@@ -285,7 +285,7 @@ export const INITIAL_CLASSES: ClassSession[] = [
     course_code: '21CS51',
     course_name: 'Software Engineering & Agile',
     faculty_id: 'user-fac-1',
-    faculty_name: 'Dr. Kavitha Mahesh',
+    faculty_name: 'Dr. Prabhakara B. K',
     room: 'LH-302',
     class_date: getTodayStr(),
     start_time: '11:15',

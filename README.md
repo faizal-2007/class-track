@@ -105,8 +105,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ---
 
 ## Demo Credentials (1-Click Login available on `/login`)
-- **Administrator**: `admin@yenepoya.edu.in` (Dr. Gangadhara Rao - Principal)
-- **Faculty 1**: `dr.kavitha@yenepoya.edu.in` (Dr. Kavitha Mahesh - Prof. CSE)
+- **Administrator**: `admin@yenepoya.edu.in` (Dr. R. G. D'Souza - Dean)
+- **Faculty 1**: `dr.prabhakara@yenepoya.edu.in` (Dr. Prabhakara B. K - HOD of Computer Science)
 - **Faculty 2**: `prof.rohit@yenepoya.edu.in` (Prof. Rohit Shenoy - Asst. Prof. ISE)
 - **Student 1**: `mohammed.faizan@yenepoya.edu.in` (Mohammed Faizan - 4YE21CS045)
 - **Student 2**: `ayesha.siddeeq@yenepoya.edu.in` (Ayesha Siddeeq - 4YE21CS012)

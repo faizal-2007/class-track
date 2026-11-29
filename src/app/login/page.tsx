@@ -130,7 +130,7 @@ export default function LoginPage() {
                   </div>
                   <div>
                     <p className="text-xs font-bold text-gray-900">Administrator</p>
-                    <p className="text-[10px] text-gray-500">Dr. Gangadhara Rao (Principal)</p>
+                    <p className="text-[10px] text-gray-500">Dr. R. G. D&apos;Souza (Dean)</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-semibold text-purple-700 group-hover:translate-x-0.5 transition-transform">
@@ -140,7 +140,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                onClick={() => handleDemoLogin('dr.kavitha@yenepoya.edu.in')}
+                onClick={() => handleDemoLogin('dr.prabhakara@yenepoya.edu.in')}
                 className="p-2.5 rounded-lg border border-blue-200 bg-blue-50/50 hover:bg-blue-50 text-left transition-colors flex items-center justify-between group"
               >
                 <div className="flex items-center gap-2.5">
@@ -148,8 +148,8 @@ export default function LoginPage() {
                     <School className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">Faculty (CSE)</p>
-                    <p className="text-[10px] text-gray-500">Dr. Kavitha Mahesh</p>
+                    <p className="text-xs font-bold text-gray-900">HOD of Computer Science</p>
+                    <p className="text-[10px] text-gray-500">Dr. Prabhakara B. K</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-semibold text-blue-700 group-hover:translate-x-0.5 transition-transform">

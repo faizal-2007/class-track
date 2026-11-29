@@ -170,7 +170,7 @@ export default function AdminFacultyPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Dr. Kavitha Mahesh"
+                  placeholder="e.g. Dr. Prabhakara B. K"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
@@ -184,7 +184,7 @@ export default function AdminFacultyPage() {
                 <input
                   type="email"
                   required
-                  placeholder="e.g. dr.kavitha@yenepoya.edu.in"
+                  placeholder="e.g. dr.prabhakara@yenepoya.edu.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"

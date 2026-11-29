@@ -12,10 +12,10 @@ ON CONFLICT (id) DO NOTHING;
 -- 2. Profiles
 -- Admin
 INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id, phone) VALUES
-('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. Gangadhara Rao (Principal / Admin)', 'admin', 'YSET-ADM-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
+('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean / Admin)', 'admin', 'YSET-ADM-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
 
 -- Faculty (2)
-('22222222-2222-2222-2222-222222222002', 'dr.kavitha@yenepoya.edu.in', 'Dr. Kavitha Mahesh (Prof. CSE)', 'faculty', 'YSET-FAC-042', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
+('22222222-2222-2222-2222-222222222002', 'dr.prabhakara@yenepoya.edu.in', 'Dr. Prabhakara B. K (Prof. & HOD - CSE)', 'faculty', 'YSET-FAC-042', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
 ('22222222-2222-2222-2222-222222222003', 'prof.rohit@yenepoya.edu.in', 'Prof. Rohit Shenoy (Asst. Prof. ISE)', 'faculty', 'YSET-FAC-078', '11111111-1111-1111-1111-111111111102', '+91 9845034567'),
 
 -- Students (10)
