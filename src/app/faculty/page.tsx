@@ -16,7 +16,8 @@ import {
   BookOpen,
   MapPin,
   Sparkles,
-  FileText
+  FileText,
+  GraduationCap
 } from 'lucide-react';
 import { ProgramDocument } from '@/types';
 
@@ -89,6 +90,41 @@ export default function FacultyDashboard() {
             <span>Academic Calendar</span>
           </Link>
         </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Link
+          href="/faculty/students"
+          className="bg-white p-5 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group flex items-center gap-4"
+        >
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+            <GraduationCap className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+              <span>Student Roster</span>
+              <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+            </h3>
+            <p className="text-[11px] text-gray-500 mt-0.5">View and edit student records — USN, Campus ID, Name, Phone, Department</p>
+          </div>
+        </Link>
+
+        <Link
+          href="/faculty/classes"
+          className="bg-white p-5 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group flex items-center gap-4"
+        >
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e3a8a] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+            <BookOpen className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+              <span>Manage Timetable</span>
+              <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+            </h3>
+            <p className="text-[11px] text-gray-500 mt-0.5">Edit class timings, rooms, and course assignments for each session</p>
+          </div>
+        </Link>
       </div>
 
       {/* Quick Action Schedule Grid */}

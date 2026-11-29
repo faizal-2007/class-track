@@ -43,6 +43,7 @@ export default function Navbar() {
       return [
         { label: 'Manager Hub', href: '/manager', icon: ShieldCheck },
         { label: 'Faculty Directory', href: '/manager/faculty', icon: Users },
+        { label: 'Students', href: '/manager/students', icon: BookOpen },
         { label: 'Subjects & Teachers', href: '/manager/subjects', icon: BookOpen },
         { label: 'Password Reset', href: '/manager/resets', icon: RefreshCw },
       ];
@@ -50,6 +51,7 @@ export default function Navbar() {
     if (role === 'faculty') {
       return [
         { label: 'Classes', href: '/faculty', icon: Clock },
+        { label: 'Students', href: '/faculty/students', icon: Users },
         { label: 'Calendar', href: '/faculty/calendar', icon: Calendar },
         { label: 'Reports', href: '/faculty/reports', icon: BarChart3 },
       ];

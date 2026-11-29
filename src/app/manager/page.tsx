@@ -174,7 +174,7 @@ export default function ProgramManagerDashboard() {
       )}
 
       {/* Action Panels Grid */}
-      <div className="grid md:grid-cols-3 gap-6">
+      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Link
           href="/manager/faculty"
           className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
@@ -188,6 +188,22 @@ export default function ProgramManagerDashboard() {
           </h3>
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">
             Add, update, or remove faculty members. Manage departmental affiliations across B.Tech CSE and B.Tech AIML.
+          </p>
+        </Link>
+
+        <Link
+          href="/manager/students"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <GraduationCap className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+            <span>Student Roster</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            View and edit student records — USN, Campus ID, Name, Phone number, and Department affiliation.
           </p>
         </Link>
 

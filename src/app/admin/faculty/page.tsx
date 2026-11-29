@@ -13,7 +13,12 @@ import {
   Mail, 
   Phone, 
   ShieldCheck,
-  Building2
+  Building2,
+  Edit3,
+  Trash2,
+  X,
+  Save,
+  Check
 } from 'lucide-react';
 
 export default function AdminFacultyPage() {
@@ -22,23 +27,36 @@ export default function AdminFacultyPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
 
-  // Form states
+  // Add Form states
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [facultyId, setFacultyId] = useState('');
   const [deptId, setDeptId] = useState('');
   const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<'faculty' | 'hod' | 'program_manager'>('faculty');
+
+  // Edit Form states
+  const [editingFaculty, setEditingFaculty] = useState<Profile | null>(null);
+  const [editFullName, setEditFullName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editFacultyId, setEditFacultyId] = useState('');
+  const [editDeptId, setEditDeptId] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editRole, setEditRole] = useState<'faculty' | 'hod' | 'program_manager'>('faculty');
+  const [editSuccess, setEditSuccess] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const refresh = () => {
+    const profiles = db.getProfiles().filter(p => 
+      p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
+    );
+    setFaculty(profiles);
+    const depts = db.getDepartments();
+    setDepartments(depts);
+    if (depts.length > 0 && !deptId) setDeptId(depts[0].id);
+  };
 
   useEffect(() => {
-    const refresh = () => {
-      const profiles = db.getProfiles().filter(p => 
-        p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
-      );
-      setFaculty(profiles);
-      const depts = db.getDepartments();
-      setDepartments(depts);
-      if (depts.length > 0 && !deptId) setDeptId(depts[0].id);
-    };
     refresh();
     window.addEventListener('classtrack_data_synced', refresh);
     return () => window.removeEventListener('classtrack_data_synced', refresh);
@@ -50,23 +68,74 @@ export default function AdminFacultyPage() {
 
     const dept = departments.find(d => d.id === deptId);
     db.addProfile({
-      full_name: fullName,
-      email,
-      role: 'faculty',
-      usn_faculty_id: facultyId,
+      full_name: fullName.trim(),
+      email: email.trim().toLowerCase(),
+      role: role,
+      usn_faculty_id: facultyId.trim().toUpperCase(),
       department_id: deptId,
       department_name: dept?.name,
-      phone,
+      phone: phone.trim(),
     });
 
-    setFaculty(db.getProfiles().filter(p => 
-      p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
-    ));
+    refresh();
     setShowAddModal(false);
     setFullName('');
     setEmail('');
     setFacultyId('');
     setPhone('');
+    setRole('faculty');
+  };
+
+  const handleOpenEdit = (f: Profile) => {
+    setEditingFaculty(f);
+    setEditFullName(f.full_name);
+    setEditEmail(f.email);
+    setEditFacultyId(f.usn_faculty_id || '');
+    setEditDeptId(f.department_id || (departments[0]?.id || ''));
+    setEditPhone(f.phone || '');
+    setEditRole((f.role === 'hod' || f.role === 'sub_admin' ? 'hod' : f.role === 'program_manager' ? 'program_manager' : 'faculty') as 'faculty' | 'hod' | 'program_manager');
+    setEditSuccess(null);
+    setEditError(null);
+  };
+
+  const handleUpdateFaculty = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFaculty) return;
+
+    if (!editFullName.trim() || !editEmail.trim() || !editFacultyId.trim()) {
+      setEditError('Name, Email, and Faculty Staff ID are required.');
+      return;
+    }
+
+    const dept = departments.find(d => d.id === editDeptId);
+    const updated = db.updateProfile(editingFaculty.id, {
+      full_name: editFullName.trim(),
+      email: editEmail.trim().toLowerCase(),
+      usn_faculty_id: editFacultyId.trim().toUpperCase(),
+      department_id: editDeptId || undefined,
+      department_name: dept?.name || 'Engineering',
+      phone: editPhone.trim(),
+      role: editRole,
+    });
+
+    if (updated) {
+      setEditSuccess('Faculty information updated successfully!');
+      refresh();
+      setTimeout(() => {
+        setEditingFaculty(null);
+        setEditSuccess(null);
+      }, 700);
+    } else {
+      setEditError('Failed to update faculty profile.');
+    }
+  };
+
+  const handleDeleteFaculty = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to remove "${name}" from the faculty directory?`)) {
+      db.deleteProfile(id);
+      refresh();
+      if (editingFaculty?.id === id) setEditingFaculty(null);
+    }
   };
 
   const filteredFaculty = faculty.filter(f => 
@@ -90,13 +159,13 @@ export default function AdminFacultyPage() {
             Faculty Directory &amp; Access Control
           </h1>
           <p className="text-xs text-gray-500">
-            Create, approve, and oversee teaching faculty across engineering disciplines.
+            Create, edit, approve, and oversee teaching faculty across engineering disciplines.
           </p>
         </div>
 
         <button
           onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1e3a8a] text-white text-xs font-bold hover:bg-blue-900 transition-colors shadow-xs"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1e3a8a] text-white text-xs font-bold hover:bg-blue-900 transition-colors shadow-xs"
         >
           <Plus className="w-4 h-4" />
           <span>Add Faculty Member</span>
@@ -127,7 +196,7 @@ export default function AdminFacultyPage() {
             <div>
               <div className="flex items-start justify-between">
                 <span className="font-mono text-xs font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                  {f.usn_faculty_id}
+                  {f.usn_faculty_id || 'ID PENDING'}
                 </span>
                 <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
                   f.role === 'hod' || f.role === 'sub_admin'
@@ -168,11 +237,180 @@ export default function AdminFacultyPage() {
 
             <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
               <span>Added: {new Date(f.created_at).toLocaleDateString()}</span>
-              <span className="text-emerald-600 font-bold">Active Role</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEdit(f)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
+                  title="Edit faculty member details"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+              </div>
             </div>
           </div>
         ))}
       </div>
+
+      {/* Edit Faculty Modal */}
+      {editingFaculty && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-blue-50 text-[#1e3a8a]">
+                  <Users className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Edit Faculty Member</h3>
+                  <p className="text-[11px] text-gray-400">Modify credentials, roles, and institutional profile</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingFaculty(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="mt-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {editError}
+              </div>
+            )}
+
+            {editSuccess && (
+              <div className="mt-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>{editSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateFaculty} className="space-y-4 mt-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Full Name (with Title)
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Dr. Prabhakara B. K"
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Institutional Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="e.g. hodengg@yenepoya.edu.in"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Faculty Staff ID
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="YSET-FAC-042"
+                    value={editFacultyId}
+                    onChange={(e) => setEditFacultyId(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Department
+                  </label>
+                  <select
+                    value={editDeptId}
+                    onChange={(e) => setEditDeptId(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  >
+                    <option value="">-- No Department --</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Contact Phone
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="+91 98450 23456"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Administrative Role
+                  </label>
+                  <select
+                    value={editRole}
+                    onChange={(e) => setEditRole(e.target.value as 'faculty' | 'hod' | 'program_manager')}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 font-medium"
+                  >
+                    <option value="faculty">Faculty Staff</option>
+                    <option value="hod">HOD (Department Head)</option>
+                    <option value="program_manager">Program Manager</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteFaculty(editingFaculty.id, editingFaculty.full_name)}
+                  className="px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg flex items-center gap-1 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Faculty</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingFaculty(null)}
+                    className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs flex items-center gap-1.5"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Changes</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Add Faculty Modal */}
       {showAddModal && (
@@ -244,17 +482,33 @@ export default function AdminFacultyPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Contact Phone
-                </label>
-                <input
-                  type="text"
-                  placeholder="+91 98450 23456"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Contact Phone
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="+91 98450 23456"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Role Designation
+                  </label>
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as 'faculty' | 'hod' | 'program_manager')}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  >
+                    <option value="faculty">Faculty Staff</option>
+                    <option value="hod">HOD (Department Head)</option>
+                    <option value="program_manager">Program Manager</option>
+                  </select>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">

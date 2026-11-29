@@ -1,0 +1,598 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { db } from '@/lib/db';
+import { Department, Profile, Section } from '@/types';
+import { 
+  ArrowLeft, 
+  Search, 
+  Upload, 
+  CheckCircle, 
+  Download, 
+  Edit3, 
+  X, 
+  Save, 
+  User, 
+  Mail, 
+  Phone, 
+  Building2, 
+  GraduationCap,
+  Trash2
+} from 'lucide-react';
+
+interface StudentManagerViewProps {
+  portalRole: 'admin' | 'manager' | 'faculty';
+}
+
+export default function StudentManagerView({ portalRole }: StudentManagerViewProps) {
+  const [students, setStudents] = useState<Profile[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDept, setSelectedDept] = useState('all');
+
+  // CSV Bulk Import Modal
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [importSummary, setImportSummary] = useState<string | null>(null);
+
+  // Edit Student Modal state
+  const [editingStudent, setEditingStudent] = useState<Profile | null>(null);
+  const [editUsn, setEditUsn] = useState('');
+  const [editCampusId, setEditCampusId] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editDeptId, setEditDeptId] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [modalSuccess, setModalSuccess] = useState<string | null>(null);
+
+  const refreshData = () => {
+    setStudents(db.getProfiles().filter((p) => p.role === 'student'));
+    setDepartments(db.getDepartments());
+    setSections(db.getSections());
+  };
+
+  useEffect(() => {
+    refreshData();
+    window.addEventListener('classtrack_data_synced', refreshData);
+    return () => window.removeEventListener('classtrack_data_synced', refreshData);
+  }, []);
+
+  const handleOpenEdit = (student: Profile) => {
+    setEditingStudent(student);
+    setEditUsn(student.usn_faculty_id || '');
+    setEditCampusId(
+      student.campus_id ||
+        `YEN-${student.usn_faculty_id ? student.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : student.id.slice(0, 6).toUpperCase()}`
+    );
+    setEditName(student.full_name);
+    setEditEmail(student.email);
+    setEditPhone(student.phone || '');
+    setEditDeptId(student.department_id || (departments[0]?.id || ''));
+    setModalError(null);
+    setModalSuccess(null);
+  };
+
+  const handleSaveStudent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+
+    if (!editName.trim() || !editUsn.trim()) {
+      setModalError('Student Name and USN are required.');
+      return;
+    }
+
+    const dept = departments.find((d) => d.id === editDeptId);
+    const updated = db.updateProfile(editingStudent.id, {
+      full_name: editName.trim(),
+      usn_faculty_id: editUsn.trim().toUpperCase(),
+      campus_id: editCampusId.trim().toUpperCase(),
+      email: editEmail.trim().toLowerCase(),
+      phone: editPhone.trim(),
+      department_id: editDeptId || undefined,
+      department_name: dept?.name || 'Computer Science & Engineering',
+    });
+
+    if (updated) {
+      setModalSuccess('Student information updated successfully!');
+      refreshData();
+      setTimeout(() => {
+        setEditingStudent(null);
+        setModalSuccess(null);
+      }, 700);
+    } else {
+      setModalError('Failed to update student profile.');
+    }
+  };
+
+  const handleDeleteStudent = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to remove student "${name}"?`)) {
+      db.deleteProfile(id);
+      refreshData();
+      if (editingStudent?.id === id) setEditingStudent(null);
+    }
+  };
+
+  const handleBulkImport = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!csvText.trim()) return;
+
+    const lines = csvText.trim().split('\n');
+    const parsedStudents: Array<{
+      full_name: string;
+      email?: string;
+      usn_faculty_id: string;
+      campus_id?: string;
+      department_id?: string;
+      phone?: string;
+      section_id?: string;
+    }> = [];
+
+    const defaultDept = departments[0]?.id;
+    const defaultSection = sections[0]?.id;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const lower = line.toLowerCase();
+      if (i === 0 && (lower.includes('usn') || lower.includes('name') || lower.includes('campus'))) {
+        continue;
+      }
+      const parts = line.split(',').map((p) => p.replace(/"/g, '').trim());
+      if (parts.length < 2) continue;
+
+      let usn = '';
+      let campusId = '';
+      let name = '';
+      let phone = '';
+      let deptNameOrCode = '';
+      let email = '';
+
+      if (parts.length >= 5) {
+        usn = parts[0];
+        campusId = parts[1];
+        name = parts[2];
+        phone = parts[3];
+        deptNameOrCode = parts[4];
+      } else if (parts.length === 4) {
+        if (parts[0].match(/^[0-9]/) || parts[0].toLowerCase().startsWith('4ye') || parts[0].toLowerCase().startsWith('yu')) {
+          usn = parts[0];
+          campusId = parts[1];
+          name = parts[2];
+          phone = parts[3];
+        } else {
+          name = parts[0];
+          usn = parts[1];
+          email = parts[2];
+          phone = parts[3];
+        }
+      } else if (parts.length === 3) {
+        name = parts[0];
+        usn = parts[1];
+        email = parts[2];
+      }
+
+      let deptId = defaultDept;
+      if (deptNameOrCode) {
+        const matched = departments.find(
+          (d) =>
+            d.code.toLowerCase() === deptNameOrCode.toLowerCase() ||
+            d.name.toLowerCase().includes(deptNameOrCode.toLowerCase())
+        );
+        if (matched) deptId = matched.id;
+      }
+
+      if (!campusId && usn) {
+        campusId = `YEN-${usn.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}`;
+      }
+      if (!email) {
+        email = `${usn ? usn.toLowerCase().replace(/[^a-z0-9]/g, '') : name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
+      }
+
+      parsedStudents.push({
+        full_name: name || usn,
+        usn_faculty_id: usn,
+        campus_id: campusId,
+        email,
+        phone,
+        department_id: deptId,
+        section_id: defaultSection,
+      });
+    }
+
+    const added = db.bulkAddStudents(parsedStudents);
+    refreshData();
+    setImportSummary(`Successfully processed and enrolled ${added.length} students into the database.`);
+    setCsvText('');
+  };
+
+  const sampleCsvTemplate = `USN,Campus ID,Name,Phone number,Department
+4YE21CS099,YEN21CS099,Zaid Ahmed,+91 9845011111,CSE
+4YE21CS100,YEN21CS100,Mariam Khan,+91 9845022222,CSE
+4YE21CS101,YEN21CS101,Tanvi Shetty,+91 9845033333,AIML`;
+
+  const downloadSampleTemplate = () => {
+    const blob = new Blob([sampleCsvTemplate], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'students-import-sample.csv';
+    a.click();
+  };
+
+  const filteredStudents = students.filter((s) => {
+    const campusId =
+      s.campus_id ||
+      `YEN-${s.usn_faculty_id ? s.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : ''}`;
+    const matchesSearch =
+      s.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.usn_faculty_id && s.usn_faculty_id.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      campusId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.phone && s.phone.includes(searchQuery)) ||
+      s.email.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesDept = selectedDept === 'all' || s.department_id === selectedDept;
+    return matchesSearch && matchesDept;
+  });
+
+  const getBackLink = () => {
+    if (portalRole === 'admin') return { href: '/admin', label: 'Admin Home' };
+    if (portalRole === 'manager') return { href: '/manager', label: 'Manager Hub' };
+    return { href: '/faculty', label: 'Faculty Portal' };
+  };
+
+  const backLink = getBackLink();
+
+  return (
+    <div className="space-y-6">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <Link
+            href={backLink.href}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-[#1e3a8a] transition-colors mb-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{backLink.label}</span>
+          </Link>
+          <h1 className="text-2xl font-black text-[#1e3a8a] tracking-tight flex items-center gap-2">
+            <span>Student Roster &amp; Information</span>
+            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1e3a8a]">
+              {portalRole === 'admin' ? 'Dean & HOD Authority' : portalRole === 'manager' ? 'Program Manager' : 'Faculty Access'}
+            </span>
+          </h1>
+          <p className="text-xs text-gray-500">
+            View and edit student information (USN, Campus ID, Full Name, Phone number, and Department).
+          </p>
+        </div>
+
+        <button
+          onClick={() => {
+            setShowImportModal(true);
+            setImportSummary(null);
+          }}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md"
+        >
+          <Upload className="w-4 h-4" />
+          <span>Bulk Import via CSV</span>
+        </button>
+      </div>
+
+      {/* Filter and search bar */}
+      <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] flex flex-col sm:flex-row gap-3 items-center justify-between shadow-xs">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Search student by USN, Campus ID, name, or phone..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-hidden focus:border-[#1e3a8a]"
+          />
+        </div>
+
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <span className="text-xs text-gray-500 font-medium">Department:</span>
+          <select
+            value={selectedDept}
+            onChange={(e) => setSelectedDept(e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden"
+          >
+            <option value="all">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.code} - {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Student List Table */}
+      <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4">USN</th>
+                <th className="py-3 px-4">Campus ID</th>
+                <th className="py-3 px-4">Name</th>
+                <th className="py-3 px-4">Phone number</th>
+                <th className="py-3 px-4">Department</th>
+                <th className="py-3 px-4 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-gray-400">
+                    No student records found. Click &quot;Bulk Import via CSV&quot; above to enroll students.
+                  </td>
+                </tr>
+              ) : (
+                filteredStudents.map((s) => {
+                  const campusId =
+                    s.campus_id ||
+                    `YEN-${s.usn_faculty_id ? s.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : s.id.slice(0, 6).toUpperCase()}`;
+                  const deptName =
+                    s.department_name ||
+                    departments.find((d) => d.id === s.department_id)?.code ||
+                    departments.find((d) => d.id === s.department_id)?.name ||
+                    'CSE';
+
+                  return (
+                    <tr key={s.id} className="hover:bg-blue-50/20 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">
+                        {s.usn_faculty_id || 'N/A'}
+                      </td>
+                      <td className="py-3 px-4 font-mono">
+                        <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-800 text-[11px] font-semibold border border-gray-200">
+                          {campusId}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-gray-900">{s.full_name}</div>
+                        <div className="text-[11px] text-gray-400">{s.email}</div>
+                      </td>
+                      <td className="py-3 px-4 text-gray-600 font-mono text-[11px]">
+                        {s.phone || 'N/A'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2.5 py-0.5 rounded bg-blue-50 text-[#1e3a8a] text-[10px] font-bold border border-blue-100">
+                          {deptName}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(s)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-[#1e3a8a] hover:bg-blue-100 transition-colors"
+                          title="Edit student details"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Edit Student Modal */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-blue-50 text-[#1e3a8a]">
+                  <GraduationCap className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Edit Student Information</h3>
+                  <p className="text-[11px] text-gray-400">Update verified academic and contact records</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="mt-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {modalError}
+              </div>
+            )}
+
+            {modalSuccess && (
+              <div className="mt-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+                {modalSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveStudent} className="space-y-3.5 mt-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Full Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full text-xs p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    USN <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editUsn}
+                    onChange={(e) => setEditUsn(e.target.value.toUpperCase())}
+                    className="w-full text-xs font-mono font-bold p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] text-[#1e3a8a]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Campus ID
+                  </label>
+                  <input
+                    type="text"
+                    value={editCampusId}
+                    onChange={(e) => setEditCampusId(e.target.value.toUpperCase())}
+                    className="w-full text-xs font-mono p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Institutional Email (@yenepoya.edu.in)
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full text-xs p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    placeholder="+91 98450..."
+                    className="w-full text-xs font-mono p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Department
+                  </label>
+                  <select
+                    value={editDeptId}
+                    onChange={(e) => setEditDeptId(e.target.value)}
+                    className="w-full text-xs p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteStudent(editingStudent.id, editingStudent.full_name)}
+                  className="text-xs font-semibold text-red-600 hover:text-red-700 hover:underline flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Student</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingStudent(null)}
+                    className="px-3.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-sm transition-all"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Changes</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CSV Bulk Import Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-gray-200">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-base font-bold text-gray-900">Bulk Import Students via CSV</h3>
+              <button
+                onClick={downloadSampleTemplate}
+                className="text-xs font-semibold text-[#1e3a8a] hover:underline flex items-center gap-1"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Sample Template</span>
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mb-4">
+              Paste comma-separated student rows (USN, Campus ID, Name, Phone number, Department) or upload a CSV file.
+            </p>
+
+            {importSummary && (
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs mb-4 flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{importSummary}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleBulkImport} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">CSV Data Rows</label>
+                <textarea
+                  rows={6}
+                  required
+                  placeholder={`4YE21CS099, YEN21CS099, Zaid Ahmed, +91 9845011111, CSE\n4YE21CS100, YEN21CS100, Mariam Khan, +91 9845022222, CSE\n4YE21CS101, YEN21CS101, Tanvi Shetty, +91 9845033333, AIML`}
+                  value={csvText}
+                  onChange={(e) => setCsvText(e.target.value)}
+                  className="w-full text-xs font-mono p-3 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs"
+                >
+                  Process &amp; Enroll Cohort
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
