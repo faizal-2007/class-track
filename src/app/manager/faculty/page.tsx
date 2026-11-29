@@ -41,6 +41,7 @@ export default function ManagerFacultyPage() {
   const [email, setEmail] = useState('');
   const [facultyId, setFacultyId] = useState('');
   const [deptId, setDeptId] = useState('');
+  const [deptIds, setDeptIds] = useState<string[]>([]);
   const [phone, setPhone] = useState('');
 
   // Password reset alert
@@ -64,6 +65,7 @@ export default function ManagerFacultyPage() {
     setEmail('');
     setFacultyId('');
     setPhone('');
+    setDeptIds(departments.length > 0 ? [departments[0].id] : []);
     if (departments.length > 0) setDeptId(departments[0].id);
     setShowAddModal(true);
   };
@@ -74,6 +76,7 @@ export default function ManagerFacultyPage() {
     setEmail(f.email);
     setFacultyId(f.usn_faculty_id || '');
     setDeptId(f.department_id || (departments[0]?.id || ''));
+    setDeptIds(f.department_ids?.length ? f.department_ids : f.department_id ? [f.department_id] : []);
     setPhone(f.phone || '');
   };
 
@@ -88,8 +91,9 @@ export default function ManagerFacultyPage() {
         full_name: fullName,
         email,
         usn_faculty_id: facultyId,
-        department_id: deptId,
-        department_name: dept?.name,
+        department_id: deptIds[0] || deptId,
+        department_name: departments.find(d => d.id === (deptIds[0] || deptId))?.name,
+        department_ids: deptIds,
         phone,
       });
       setEditingFaculty(null);
@@ -99,8 +103,9 @@ export default function ManagerFacultyPage() {
         email,
         role: 'faculty',
         usn_faculty_id: facultyId,
-        department_id: deptId,
-        department_name: dept?.name,
+        department_id: deptIds[0] || deptId,
+        department_name: departments.find(d => d.id === (deptIds[0] || deptId))?.name,
+        department_ids: deptIds,
         phone,
       });
       setShowAddModal(false);
@@ -307,9 +312,20 @@ export default function ManagerFacultyPage() {
               <h3 className="text-sm font-bold text-gray-900 mt-2.5">
                 {f.full_name}
               </h3>
-              <p className="text-xs text-gray-500 font-medium">
-                {f.department_name || 'Proxima Academic Operations'}
-              </p>
+              {/* Department badges — shows all departments */}
+              <div className="flex flex-wrap gap-1 mt-1">
+                {(f.department_ids?.length ? f.department_ids : f.department_id ? [f.department_id] : []).map((did) => {
+                  const d = departments.find(dep => dep.id === did);
+                  return d ? (
+                    <span key={did} className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] border border-blue-100">
+                      {d.code}
+                    </span>
+                  ) : null;
+                })}
+                {!f.department_ids?.length && !f.department_id && (
+                  <span className="text-xs text-gray-400 italic">No dept assigned</span>
+                )}
+              </div>
 
               <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
                 <div className="flex items-center gap-2">
@@ -427,6 +443,52 @@ export default function ManagerFacultyPage() {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Multi-department selector */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Departments Taught
+                  <span className="ml-1.5 text-[10px] font-normal text-gray-400">(select one or more)</span>
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 p-3 border border-gray-200 rounded-lg bg-gray-50 max-h-36 overflow-y-auto">
+                  {departments.map((d) => {
+                    const checked = deptIds.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors text-xs font-medium border select-none ${
+                          checked
+                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                            : 'bg-white text-gray-700 border-gray-200 hover:border-[#1e3a8a] hover:text-[#1e3a8a]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={checked}
+                          onChange={() =>
+                            setDeptIds((prev) =>
+                              checked ? prev.filter((id) => id !== d.id) : [...prev, d.id]
+                            )
+                          }
+                        />
+                        <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
+                          checked ? 'bg-white border-white' : 'border-gray-300 bg-white'
+                        }`}>
+                          {checked && <Check className="w-2.5 h-2.5 text-[#1e3a8a]" />}
+                        </span>
+                        <span className="truncate">{d.code}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {deptIds.length > 0 && (
+                  <p className="text-[10px] text-gray-500 mt-1">
+                    Primary: <strong>{departments.find(d => d.id === deptIds[0])?.name}</strong>
+                    {deptIds.length > 1 && ` · +${deptIds.length - 1} more`}
+                  </p>
+                )}
               </div>
 
               <div>

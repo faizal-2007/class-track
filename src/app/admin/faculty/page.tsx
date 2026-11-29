@@ -4,14 +4,14 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { Profile, Department } from '@/types';
-import { 
-  ArrowLeft, 
-  Plus, 
-  Users, 
-  CheckCircle, 
-  Search, 
-  Mail, 
-  Phone, 
+import {
+  ArrowLeft,
+  Plus,
+  Users,
+  CheckCircle,
+  Search,
+  Mail,
+  Phone,
   ShieldCheck,
   Building2,
   Edit3,
@@ -48,13 +48,14 @@ export default function AdminFacultyPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editFacultyId, setEditFacultyId] = useState('');
   const [editDeptId, setEditDeptId] = useState('');
+  const [editDeptIds, setEditDeptIds] = useState<string[]>([]);
   const [editPhone, setEditPhone] = useState('');
   const [editRole, setEditRole] = useState<'faculty' | 'hod' | 'program_manager'>('faculty');
   const [editSuccess, setEditSuccess] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
 
   const refresh = () => {
-    const profiles = db.getProfiles().filter(p => 
+    const profiles = db.getProfiles().filter(p =>
       p.role === 'faculty' || p.role === 'hod' || p.role === 'sub_admin' || p.role === 'program_manager'
     );
     setFaculty(profiles);
@@ -99,6 +100,8 @@ export default function AdminFacultyPage() {
     setEditEmail(f.email);
     setEditFacultyId(f.usn_faculty_id || '');
     setEditDeptId(f.department_id || (departments[0]?.id || ''));
+    // Seed multi-dept: use existing array or fall back to single dept_id
+    setEditDeptIds(f.department_ids?.length ? f.department_ids : f.department_id ? [f.department_id] : []);
     setEditPhone(f.phone || '');
     setEditRole((f.role === 'hod' || f.role === 'sub_admin' ? 'hod' : f.role === 'program_manager' ? 'program_manager' : 'faculty') as 'faculty' | 'hod' | 'program_manager');
     setEditSuccess(null);
@@ -114,13 +117,21 @@ export default function AdminFacultyPage() {
       return;
     }
 
-    const dept = departments.find(d => d.id === editDeptId);
+    if (editDeptIds.length === 0) {
+      setEditError('Please select at least one department.');
+      return;
+    }
+
+    // Primary department = first selected; store all in department_ids
+    const primaryDeptId = editDeptIds[0];
+    const primaryDept = departments.find(d => d.id === primaryDeptId);
     const updated = db.updateProfile(editingFaculty.id, {
       full_name: editFullName.trim(),
       email: editEmail.trim().toLowerCase(),
       usn_faculty_id: editFacultyId.trim().toUpperCase(),
-      department_id: editDeptId || undefined,
-      department_name: dept?.name || 'Engineering',
+      department_id: primaryDeptId || undefined,
+      department_name: primaryDept?.name || 'Engineering',
+      department_ids: editDeptIds,
       phone: editPhone.trim(),
       role: editRole,
     });
@@ -263,11 +274,10 @@ export default function AdminFacultyPage() {
             <button
               type="button"
               onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-              className={`p-1.5 rounded-lg border transition-colors ${
-                sortDir === 'asc'
+              className={`p-1.5 rounded-lg border transition-colors ${sortDir === 'asc'
                   ? 'border-blue-200 bg-blue-50 text-[#1e3a8a]'
                   : 'border-orange-200 bg-orange-50 text-orange-700'
-              }`}
+                }`}
               title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
             >
               {sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
@@ -313,28 +323,38 @@ export default function AdminFacultyPage() {
                 <span className="font-mono text-xs font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
                   {f.usn_faculty_id || 'ID PENDING'}
                 </span>
-                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  f.role === 'hod' || f.role === 'sub_admin'
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${f.role === 'hod' || f.role === 'sub_admin'
                     ? 'text-purple-800 bg-purple-100'
                     : f.role === 'program_manager'
-                    ? 'text-amber-800 bg-amber-100'
-                    : 'text-emerald-800 bg-emerald-100'
-                }`}>
+                      ? 'text-amber-800 bg-amber-100'
+                      : 'text-emerald-800 bg-emerald-100'
+                  }`}>
                   <CheckCircle className="w-3 h-3" />
                   {f.role === 'hod' || f.role === 'sub_admin'
                     ? 'HOD & Faculty'
                     : f.role === 'program_manager'
-                    ? 'Program Mgr & Faculty'
-                    : 'Faculty Staff'}
+                      ? 'Program Mgr & Faculty'
+                      : 'Faculty Staff'}
                 </span>
               </div>
 
               <h3 className="text-sm font-bold text-gray-900 mt-2.5">
                 {f.full_name}
               </h3>
-              <p className="text-xs text-gray-500 font-medium">
-                {f.department_name || 'Engineering'}
-              </p>
+              {/* Department badges — shows all departments */}
+              <div className="flex flex-wrap gap-1 mt-1">
+                {(f.department_ids?.length ? f.department_ids : f.department_id ? [f.department_id] : []).map((did) => {
+                  const d = departments.find(dep => dep.id === did);
+                  return d ? (
+                    <span key={did} className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] border border-blue-100">
+                      {d.code}
+                    </span>
+                  ) : null;
+                })}
+                {!f.department_ids?.length && !f.department_id && (
+                  <span className="text-xs text-gray-400 italic">No dept assigned</span>
+                )}
+              </div>
 
               <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
                 <div className="flex items-center gap-2">
@@ -449,26 +469,6 @@ export default function AdminFacultyPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Department
-                  </label>
-                  <select
-                    value={editDeptId}
-                    onChange={(e) => setEditDeptId(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
-                  >
-                    <option value="">-- No Department --</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.code} - {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
                     Contact Phone
                   </label>
                   <input
@@ -479,20 +479,68 @@ export default function AdminFacultyPage() {
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Administrative Role
-                  </label>
-                  <select
-                    value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as 'faculty' | 'hod' | 'program_manager')}
-                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 font-medium"
-                  >
-                    <option value="faculty">Faculty Staff</option>
-                    <option value="hod">HOD (Department Head)</option>
-                    <option value="program_manager">Program Manager</option>
-                  </select>
+              </div>
+
+              {/* Administrative Role */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Administrative Role
+                </label>
+                <select
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as 'faculty' | 'hod' | 'program_manager')}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 font-medium"
+                >
+                  <option value="faculty">Faculty Staff</option>
+                  <option value="hod">HOD (Department Head)</option>
+                  <option value="program_manager">Program Manager</option>
+                </select>
+              </div>
+
+              {/* Multi-department selector */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Departments Taught
+                  <span className="ml-1.5 text-[10px] font-normal text-gray-400">(select one or more)</span>
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 p-3 border border-gray-200 rounded-lg bg-gray-50 max-h-36 overflow-y-auto">
+                  {departments.map((d) => {
+                    const checked = editDeptIds.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors text-xs font-medium border select-none ${
+                          checked
+                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                            : 'bg-white text-gray-700 border-gray-200 hover:border-[#1e3a8a] hover:text-[#1e3a8a]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={checked}
+                          onChange={() =>
+                            setEditDeptIds((prev) =>
+                              checked ? prev.filter((id) => id !== d.id) : [...prev, d.id]
+                            )
+                          }
+                        />
+                        <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
+                          checked ? 'bg-white border-white' : 'border-gray-300 bg-white'
+                        }`}>
+                          {checked && <Check className="w-2.5 h-2.5 text-[#1e3a8a]" />}
+                        </span>
+                        <span className="truncate">{d.code}</span>
+                      </label>
+                    );
+                  })}
                 </div>
+                {editDeptIds.length > 0 && (
+                  <p className="text-[10px] text-gray-500 mt-1">
+                    Primary: <strong>{departments.find(d => d.id === editDeptIds[0])?.name}</strong>
+                    {editDeptIds.length > 1 && ` · +${editDeptIds.length - 1} more`}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between pt-3 border-t border-gray-100">

@@ -306,6 +306,10 @@ class DataStore {
     if (updates.usn_faculty_id !== undefined) dbUpdates.usn_faculty_id = updates.usn_faculty_id;
     if (updates.department_id !== undefined) dbUpdates.department_id = updates.department_id;
     if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+    // Persist multi-department list as a JSON string in avatar_url if no dedicated column yet
+    if (updates.department_ids !== undefined) {
+      dbUpdates.avatar_url = `dept_ids:${JSON.stringify(updates.department_ids)}`;
+    }
 
     if (Object.keys(dbUpdates).length > 0) {
       this.dispatchMutation('update', 'profiles', dbUpdates, id);

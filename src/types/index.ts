@@ -9,6 +9,8 @@ export interface Profile {
   campus_id?: string;
   department_id?: string;
   department_name?: string;
+  /** Multi-department teaching: list of department IDs the faculty is assigned to */
+  department_ids?: string[];
   phone?: string;
   password?: string;
   avatar_url?: string;
