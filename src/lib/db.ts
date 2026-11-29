@@ -24,7 +24,7 @@ import {
 } from './mockData';
 
 // Storage keys for browser persistence (Production V3 clean store)
-const STORAGE_PREFIX = 'classtrack_prod_v5_';
+const STORAGE_PREFIX = 'classtrack_prod_v6_';
 
 class DataStore {
   private profiles: Profile[] = [...INITIAL_PROFILES];
@@ -161,13 +161,13 @@ class DataStore {
     };
   }
 
-  bulkAddStudents(students: Array<{ full_name: string; email: string; usn_faculty_id: string; department_id: string; phone?: string; section_id?: string }>) {
+  bulkAddStudents(students: Array<{ full_name: string; email: string; usn_faculty_id: string; department_id?: string; phone?: string; section_id?: string }>) {
     const added: Profile[] = [];
     for (const stu of students) {
       if (this.profiles.some(p => p.email.toLowerCase() === stu.email.toLowerCase() || p.usn_faculty_id === stu.usn_faculty_id)) {
         continue;
       }
-      const dept = this.departments.find(d => d.id === stu.department_id);
+      const dept = stu.department_id ? this.departments.find(d => d.id === stu.department_id) : undefined;
       const newStu: Profile = {
         id: `user-stu-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         full_name: stu.full_name,
@@ -215,7 +215,7 @@ class DataStore {
     });
   }
 
-  addCourse(code: string, name: string, department_id: string, credits: number, assigned_faculty_id?: string, semester?: number): Course {
+  addCourse(code: string, name: string, department_id?: string, credits: number = 4, assigned_faculty_id?: string, semester?: number): Course {
     let facultyName: string | undefined;
     if (assigned_faculty_id) {
       const fac = this.profiles.find(p => p.id === assigned_faculty_id);

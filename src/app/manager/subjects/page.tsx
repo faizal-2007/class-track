@@ -87,7 +87,7 @@ export default function ManagerSubjectsPage() {
     setEditingCourse(c);
     setCourseCode(c.code);
     setCourseName(c.name);
-    setDeptId(c.department_id);
+    setDeptId(c.department_id || '');
     setSemesterInput(c.semester || 3);
     setCredits(c.credits);
     setAssignedFacultyId(c.assigned_faculty_id || '');
@@ -95,13 +95,13 @@ export default function ManagerSubjectsPage() {
 
   const handleSaveCourse = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!courseCode || !courseName || !deptId) return;
+    if (!courseCode || !courseName) return;
 
     if (editingCourse) {
       db.updateCourse(editingCourse.id, {
         code: courseCode.toUpperCase(),
         name: courseName,
-        department_id: deptId,
+        department_id: deptId || undefined,
         semester: Number(semesterInput),
         credits: Number(credits),
         assigned_faculty_id: assignedFacultyId || undefined,
@@ -111,7 +111,7 @@ export default function ManagerSubjectsPage() {
       db.addCourse(
         courseCode.toUpperCase(),
         courseName,
-        deptId,
+        deptId || undefined,
         Number(credits),
         assignedFacultyId || undefined,
         Number(semesterInput)
@@ -410,7 +410,7 @@ export default function ManagerSubjectsPage() {
             onChange={(e) => setSelectedDeptFilter(e.target.value)}
             className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden"
           >
-            <option value="all">All Programs (CSE &amp; AIML)</option>
+            <option value="all">All Departments / Programs</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.code} - {d.name}
@@ -779,10 +779,10 @@ export default function ManagerSubjectsPage() {
                     value={deptId}
                     onChange={(e) => setDeptId(e.target.value)}
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
-                    required
                   >
+                    <option value="">-- No Department / General --</option>
                     {departments.map((d) => (
-                      <option key={d.id} value={d.id}>{d.code}</option>
+                      <option key={d.id} value={d.id}>{d.code} - {d.name}</option>
                     ))}
                   </select>
                 </div>

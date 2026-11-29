@@ -25,7 +25,7 @@ export interface Course {
   id: string;
   code: string;
   name: string;
-  department_id: string;
+  department_id?: string;
   department_code?: string;
   semester?: number;
   credits: number;

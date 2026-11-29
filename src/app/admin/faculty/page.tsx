@@ -214,6 +214,7 @@ export default function AdminFacultyPage() {
                     onChange={(e) => setDeptId(e.target.value)}
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
                   >
+                    <option value="">-- No Department Assigned --</option>
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.code} - {d.name}

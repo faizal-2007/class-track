@@ -146,14 +146,22 @@ export default function AdminDepartmentsPage() {
             </h2>
           </div>
           <div className="mt-4 space-y-3">
-            {departments.map((d) => (
-              <div key={d.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
-                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">
-                  {d.code}
-                </span>
-                <p className="text-xs font-bold text-gray-900 mt-1">{d.name}</p>
+            {departments.length === 0 ? (
+              <div className="py-8 text-center text-gray-400">
+                <Building2 className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                <p className="font-semibold text-gray-600 text-xs">No departments registered</p>
+                <p className="text-[10px] text-gray-400 mt-0.5">Click &quot;New Dept&quot; to create a department.</p>
               </div>
-            ))}
+            ) : (
+              departments.map((d) => (
+                <div key={d.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">
+                    {d.code}
+                  </span>
+                  <p className="text-xs font-bold text-gray-900 mt-1">{d.name}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -166,17 +174,25 @@ export default function AdminDepartmentsPage() {
             </h2>
           </div>
           <div className="mt-4 space-y-3">
-            {courses.map((c) => (
-              <div key={c.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-[#1e3a8a]">
-                    {c.code}
-                  </span>
-                  <span className="text-[10px] text-gray-400 font-medium">{c.credits} Credits</span>
-                </div>
-                <p className="text-xs font-bold text-gray-900 mt-1">{c.name}</p>
+            {courses.length === 0 ? (
+              <div className="py-8 text-center text-gray-400">
+                <BookOpen className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                <p className="font-semibold text-gray-600 text-xs">No courses registered</p>
+                <p className="text-[10px] text-gray-400 mt-0.5">Click &quot;New Course&quot; to create a course.</p>
               </div>
-            ))}
+            ) : (
+              courses.map((c) => (
+                <div key={c.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-[#1e3a8a]">
+                      {c.code}
+                    </span>
+                    <span className="text-[10px] text-gray-400 font-medium">{c.credits} Credits</span>
+                  </div>
+                  <p className="text-xs font-bold text-gray-900 mt-1">{c.name}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -189,18 +205,26 @@ export default function AdminDepartmentsPage() {
             </h2>
           </div>
           <div className="mt-4 space-y-3">
-            {sections.map((s) => (
-              <div key={s.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-900">{s.name}</span>
-                  <span className="text-[10px] font-mono text-gray-500 bg-gray-200 px-1.5 py-0.5 rounded">
-                    Sem {s.semester}
-                  </span>
-                </div>
-                <p className="text-[11px] text-gray-500 mt-1">Course: {s.course_code} - {s.course_name}</p>
-                <p className="text-[10px] text-gray-400">Academic Year: {s.academic_year}</p>
+            {sections.length === 0 ? (
+              <div className="py-8 text-center text-gray-400">
+                <Layers className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                <p className="font-semibold text-gray-600 text-xs">No sections registered</p>
+                <p className="text-[10px] text-gray-400 mt-0.5">Click &quot;New Section&quot; to create a section.</p>
               </div>
-            ))}
+            ) : (
+              sections.map((s) => (
+                <div key={s.id} className="p-3 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-900">{s.name}</span>
+                    <span className="text-[10px] font-mono text-gray-500 bg-gray-200 px-1.5 py-0.5 rounded">
+                      Sem {s.semester}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-1">Course: {s.course_code} - {s.course_name}</p>
+                  <p className="text-[10px] text-gray-400">Academic Year: {s.academic_year}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

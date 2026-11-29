@@ -12,21 +12,8 @@ import {
 } from '@/types';
 import { buildRoadmapCourses } from './curriculumData';
 
-// Academic Programs offered in collaboration with EduTech partner Proxima
-export const INITIAL_DEPARTMENTS: Department[] = [
-  { 
-    id: 'dept-cse', 
-    code: 'B.Tech CSE', 
-    name: 'Computer Science & Engineering (Proxima EduTech)', 
-    created_at: '2024-01-01T00:00:00Z' 
-  },
-  { 
-    id: 'dept-aiml', 
-    code: 'B.Tech AIML', 
-    name: 'Artificial Intelligence & Machine Learning (Proxima EduTech)', 
-    created_at: '2024-01-01T00:00:00Z' 
-  },
-];
+// Clean production state - empty departments ready for real creation
+export const INITIAL_DEPARTMENTS: Department[] = [];
 
 export const INITIAL_PROFILES: Profile[] = [
   // 1. Dean (Head of the Institution / Top Administrator)
@@ -36,8 +23,6 @@ export const INITIAL_PROFILES: Profile[] = [
     full_name: 'Dr. R. G. D\'Souza (Dean)',
     role: 'dean',
     usn_faculty_id: 'YSET-DEAN-01',
-    department_id: 'dept-cse',
-    department_name: 'School of Engineering & Technology',
     phone: '+91 98450 12345',
     password: 'Dean@yset2025',
     created_at: '2024-01-15T09:00:00Z',
@@ -49,8 +34,6 @@ export const INITIAL_PROFILES: Profile[] = [
     full_name: 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)',
     role: 'sub_admin',
     usn_faculty_id: 'YSET-HOD-CSE',
-    department_id: 'dept-cse',
-    department_name: 'Computer Science & Engineering',
     phone: '+91 98450 23456',
     password: 'HOD@cse2025',
     created_at: '2024-01-20T09:00:00Z',
@@ -62,8 +45,6 @@ export const INITIAL_PROFILES: Profile[] = [
     full_name: 'Mr. Yashwin V Shettighar (Program Manager)',
     role: 'program_manager',
     usn_faculty_id: 'PRX-PM-01',
-    department_id: 'dept-cse',
-    department_name: 'Proxima Academic Operations',
     phone: '+91 98450 99999',
     password: 'Proxima@pm2025',
     created_at: '2024-01-10T09:00:00Z',

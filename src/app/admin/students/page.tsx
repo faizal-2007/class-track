@@ -41,12 +41,12 @@ export default function AdminStudentsPage() {
       full_name: string;
       email: string;
       usn_faculty_id: string;
-      department_id: string;
+      department_id?: string;
       phone?: string;
       section_id?: string;
     }> = [];
 
-    const defaultDept = departments[0]?.id || 'dept-cse';
+    const defaultDept = departments[0]?.id;
     const defaultSection = sections[0]?.id;
 
     for (let i = 0; i < lines.length; i++) {
