@@ -1,37 +1,58 @@
 -- =========================================================================
--- Migration: Syllabus Courses Ingestion Table
+-- Fix Migration: Courses Table for Syllabus Auto-Fill
 -- =========================================================================
 
--- 1. Create courses table with requested specification:
---    id (bigint, primary key, identity)
---    semester (text, not null — e.g., "I SEMESTER")
---    course (text, not null — course code, e.g., "BAEC1008A")
---    course_title (text, not null — full course name)
---    created_at (timestamptz, default now())
-
-CREATE TABLE IF NOT EXISTS public.courses (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    semester TEXT NOT NULL,
-    course TEXT NOT NULL,
-    course_title TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- 2. If table already existed with earlier schema, ensure columns exist:
+-- 1. Drop check constraint on semester to prevent "operator does not exist: text >= integer" error
 DO $$
+DECLARE
+    r RECORD;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'course') THEN
-        ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS course TEXT;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'course_title') THEN
-        ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS course_title TEXT;
-    END IF;
-    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'semester' AND data_type = 'integer') THEN
-        ALTER TABLE public.courses ALTER COLUMN semester TYPE TEXT USING semester::TEXT;
-    END IF;
+    FOR r IN (
+        SELECT conname
+        FROM pg_constraint con
+        JOIN pg_class rel ON rel.oid = con.conrelid
+        JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+        WHERE nsp.nspname = 'public'
+          AND rel.relname = 'courses'
+          AND con.contype = 'c'
+    ) LOOP
+        EXECUTE 'ALTER TABLE public.courses DROP CONSTRAINT IF EXISTS ' || quote_ident(r.conname);
+    END LOOP;
 END $$;
 
--- 3. Row Level Security (RLS) Policies
+-- 2. Alter semester column to TEXT safely
+ALTER TABLE public.courses ALTER COLUMN semester TYPE TEXT USING semester::TEXT;
+
+-- 3. Add course and course_title columns if they do not exist
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS course TEXT;
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS course_title TEXT;
+
+-- 4. Make legacy columns nullable so inserts with { semester, course, course_title } succeed
+ALTER TABLE public.courses ALTER COLUMN code DROP NOT NULL;
+ALTER TABLE public.courses ALTER COLUMN name DROP NOT NULL;
+ALTER TABLE public.courses ALTER COLUMN department_id DROP NOT NULL;
+
+-- 5. Auto-sync trigger so code & name are automatically populated from course & course_title
+CREATE OR REPLACE FUNCTION public.sync_course_columns()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.course IS NOT NULL AND (NEW.code IS NULL OR NEW.code = '') THEN
+        NEW.code := NEW.course;
+    END IF;
+    IF NEW.course_title IS NOT NULL AND (NEW.name IS NULL OR NEW.name = '') THEN
+        NEW.name := NEW.course_title;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_sync_course_columns ON public.courses;
+CREATE TRIGGER trg_sync_course_columns
+BEFORE INSERT OR UPDATE ON public.courses
+FOR EACH ROW
+EXECUTE FUNCTION public.sync_course_columns();
+
+-- 6. Row Level Security (RLS) Policies
 ALTER TABLE public.courses ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow all read on courses" ON public.courses;

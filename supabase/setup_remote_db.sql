@@ -32,16 +32,27 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS campus_id VARCHAR(50);
 -- 3. Courses Table (Curriculum Subjects)
 CREATE TABLE IF NOT EXISTS public.courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    code VARCHAR(50) NOT NULL UNIQUE,
-    name VARCHAR(255) NOT NULL,
-    department_id UUID NOT NULL REFERENCES public.departments(id) ON DELETE CASCADE,
-    semester INTEGER CHECK (semester BETWEEN 1 AND 8),
+    code VARCHAR(50),
+    name VARCHAR(255),
+    course TEXT,
+    course_title TEXT,
+    department_id UUID REFERENCES public.departments(id) ON DELETE CASCADE,
+    semester TEXT,
     credits INTEGER DEFAULT 3,
     assigned_faculty_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     elective_group TEXT,
     elective_options JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Drop legacy check constraint if present
+ALTER TABLE public.courses DROP CONSTRAINT IF EXISTS courses_semester_check;
+ALTER TABLE public.courses ALTER COLUMN semester TYPE TEXT USING semester::TEXT;
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS course TEXT;
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS course_title TEXT;
+ALTER TABLE public.courses ALTER COLUMN code DROP NOT NULL;
+ALTER TABLE public.courses ALTER COLUMN name DROP NOT NULL;
+ALTER TABLE public.courses ALTER COLUMN department_id DROP NOT NULL;
 
 -- 4. Sections Table (Cohorts)
 CREATE TABLE IF NOT EXISTS public.sections (
