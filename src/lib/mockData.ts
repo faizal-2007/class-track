@@ -70,49 +70,11 @@ export const INITIAL_PROFILES: Profile[] = [
   },
 ];
 
-// Full 8-Semester Curriculum Roadmap Courses for B.Tech CSE & B.Tech AIML (Proxima EduTech)
-// Ready for real faculty assignment by Program Manager
-export const INITIAL_COURSES: Course[] = buildRoadmapCourses();
-
-// Clean production rosters - ready for real data input
+// Clean production state - empty courses and academic calendar ready for real data input
+export const INITIAL_COURSES: Course[] = [];
 export const INITIAL_SECTIONS: Section[] = [];
 export const INITIAL_ENROLLMENTS: Enrollment[] = [];
-
-export const INITIAL_CALENDAR: AcademicCalendarItem[] = [
-  {
-    id: 'cal-1',
-    title: 'Odd Semester Academic Commencement',
-    type: 'semester_boundary',
-    start_date: '2025-09-01',
-    end_date: '2025-09-01',
-    description: 'Official commencement of academic sessions for B.Tech CSE & B.Tech AIML (Proxima EduTech).',
-  },
-  {
-    id: 'cal-2',
-    title: 'Internal Assessment I',
-    type: 'exam',
-    start_date: '2025-10-20',
-    end_date: '2025-10-25',
-    description: 'First continuous internal evaluation test.',
-  },
-  {
-    id: 'cal-3',
-    title: 'Yenepoya INVICTUS Tech Symposium',
-    type: 'event',
-    start_date: '2025-11-14',
-    end_date: '2025-11-15',
-    description: 'Annual National level technical symposium & hackathon in collaboration with Proxima.',
-  },
-  {
-    id: 'cal-4',
-    title: 'Semester End Theory Examinations',
-    type: 'exam',
-    start_date: '2026-01-05',
-    end_date: '2026-01-23',
-    description: 'Final university semester end examinations.',
-  },
-];
-
+export const INITIAL_CALENDAR: AcademicCalendarItem[] = [];
 export const INITIAL_CLASSES: ClassSession[] = [];
 export const INITIAL_ATTENDANCE_RECORDS: AttendanceRecord[] = [];
 

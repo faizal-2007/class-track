@@ -97,7 +97,25 @@ export default function AcademicCalendarPage() {
 
       {/* Calendar List View */}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {calendarItems.map((item) => (
+        {calendarItems.length === 0 ? (
+          <div className="col-span-full bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1e3a8a] flex items-center justify-center mx-auto mb-3">
+              <CalendarIcon className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-bold text-gray-900">No Academic Calendar Entries</h3>
+            <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+              No calendar events, exams, or holidays have been scheduled yet. Click &quot;Add Calendar Entry&quot; to publish institutional dates.
+            </p>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1e3a8a] text-white text-xs font-bold hover:bg-blue-900 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add First Calendar Entry</span>
+            </button>
+          </div>
+        ) : (
+          calendarItems.map((item) => (
           <div
             key={item.id}
             className="bg-white rounded-xl border border-[var(--border-grey)] p-5 shadow-xs flex flex-col justify-between hover:border-gray-300 transition-all"
@@ -137,7 +155,7 @@ export default function AcademicCalendarPage() {
               </span>
             </div>
           </div>
-        ))}
+        )))}
       </div>
 
       {/* Add Modal */}

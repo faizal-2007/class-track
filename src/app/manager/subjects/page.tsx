@@ -480,8 +480,12 @@ export default function ManagerSubjectsPage() {
             <tbody className="divide-y divide-gray-100">
               {filteredCourses.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-gray-400">
-                    No subjects match your filters.
+                  <td colSpan={6} className="py-12 text-center text-gray-500">
+                    <BookOpen className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                    <p className="font-semibold text-gray-700">No subjects currently registered</p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">
+                      Use the &quot;Add New Subject&quot; button above to create real curriculum courses.
+                    </p>
                   </td>
                 </tr>
               ) : (
