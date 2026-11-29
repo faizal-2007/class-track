@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 
 export default function Navbar() {
-  const { user, role, logout, switchRoleQuick } = useAuth();
+  const { user, role, logout } = useAuth();
   const pathname = usePathname();
 
   const getNavLinks = () => {
@@ -59,6 +59,13 @@ export default function Navbar() {
 
   const navLinks = getNavLinks();
 
+  const getHomeHref = () => {
+    if (!user) return '/login';
+    if (role === 'admin' || role === 'dean' || role === 'sub_admin') return '/admin';
+    if (role === 'program_manager') return '/manager';
+    return `/${role}`;
+  };
+
   return (
     <header className="sticky top-0 z-50 bg-[var(--bg-white)] border-b border-[var(--border-grey)] shadow-xs">
       {/* Top institutional strip */}
@@ -67,43 +74,10 @@ export default function Navbar() {
           <span className="w-2 h-2 rounded-full bg-[#92d40e] animate-pulse"></span>
           <span>Yenepoya School of Engineering &amp; Technology <span className="text-[#92d40e] font-bold">× Proxima</span> — Academic Attendance Portal</span>
         </div>
-        <div className="hidden sm:flex items-center gap-1.5">
-          <span className="opacity-80 text-[10px] mr-1">Hierarchy:</span>
-          <button 
-            onClick={() => switchRoleQuick('dean')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'dean' || role === 'admin' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
-            title="1. Dean (Dr. R. G. D'Souza)"
-          >
-            1. Dean
-          </button>
-          <button 
-            onClick={() => switchRoleQuick('sub_admin')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'sub_admin' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
-            title="2. HOD - Computer Science (Dr. Prabhakara B. K)"
-          >
-            2. HOD (Sub-Admin)
-          </button>
-          <button 
-            onClick={() => switchRoleQuick('program_manager')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'program_manager' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
-            title="3. Program Manager (Mr. Yashwin V Shettighar)"
-          >
-            3. Program Mgr
-          </button>
-          <button 
-            onClick={() => switchRoleQuick('faculty')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'faculty' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
-            title="4. Faculty Teaching Staff"
-          >
-            4. Faculty
-          </button>
-          <button 
-            onClick={() => switchRoleQuick('student')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'student' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
-            title="5. Student Cohorts"
-          >
-            5. Student
-          </button>
+        <div className="hidden sm:flex items-center gap-2.5 text-[11px] text-blue-100">
+          <span>Yenepoya (Deemed to be University)</span>
+          <span>•</span>
+          <span className="text-[#92d40e] font-semibold">Academic Term 2025–26</span>
         </div>
       </div>
 
@@ -111,7 +85,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo & App Name */}
-          <Link href={role ? `/${role}` : '/login'} className="flex items-center gap-3 group">
+          <Link href={getHomeHref()} className="flex items-center gap-3 group">
             <div className="relative h-12 w-32 sm:w-44 flex items-center">
               <Image
                 src="/logo.png"

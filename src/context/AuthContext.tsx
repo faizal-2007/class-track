@@ -8,9 +8,8 @@ import { useRouter } from 'next/navigation';
 interface AuthContextType {
   user: Profile | null;
   role: UserRole | null;
-  login: (email: string, role?: UserRole) => boolean;
+  login: (email: string, password?: string) => { success: boolean; error?: string };
   logout: () => void;
-  switchRoleQuick: (role: UserRole) => void;
   isLoading: boolean;
 }
 
@@ -31,49 +30,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (found) {
         setUser(found);
       } else {
-        const defaultStudent = db.getProfiles().find(p => p.role === 'student');
-        if (defaultStudent) setUser(defaultStudent);
+        setUser(null);
+        localStorage.removeItem(CURRENT_USER_KEY);
       }
     } else {
-      const defaultStudent = db.getProfiles().find(p => p.role === 'student');
-      if (defaultStudent) {
-        setUser(defaultStudent);
-        localStorage.setItem(CURRENT_USER_KEY, defaultStudent.id);
-      }
+      setUser(null);
     }
     setIsLoading(false);
   }, []);
 
-  const login = (email: string) => {
-    const profile = db.getProfileByEmail(email);
-    if (profile) {
+  const login = (email: string, password?: string): { success: boolean; error?: string } => {
+    const authResult = db.authenticateUser(email, password);
+    if (authResult.success && authResult.user) {
+      const profile = authResult.user;
       setUser(profile);
       localStorage.setItem(CURRENT_USER_KEY, profile.id);
-      if (profile.role === 'admin' || profile.role === 'dean' || profile.role === 'sub_admin') router.push('/admin');
-      else if (profile.role === 'program_manager') router.push('/manager');
-      else if (profile.role === 'faculty') router.push('/faculty');
-      else router.push('/student');
-      return true;
+      if (profile.role === 'admin' || profile.role === 'dean' || profile.role === 'sub_admin') {
+        router.push('/admin');
+      } else if (profile.role === 'program_manager') {
+        router.push('/manager');
+      } else if (profile.role === 'faculty') {
+        router.push('/faculty');
+      } else {
+        router.push('/student');
+      }
+      return { success: true };
     }
-    return false;
+    return { success: false, error: authResult.error || 'Authentication failed.' };
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem(CURRENT_USER_KEY);
     router.push('/login');
-  };
-
-  const switchRoleQuick = (targetRole: UserRole) => {
-    const sample = db.getProfiles().find(p => p.role === targetRole);
-    if (sample) {
-      setUser(sample);
-      localStorage.setItem(CURRENT_USER_KEY, sample.id);
-      if (targetRole === 'admin' || targetRole === 'dean' || targetRole === 'sub_admin') router.push('/admin');
-      else if (targetRole === 'program_manager') router.push('/manager');
-      else if (targetRole === 'faculty') router.push('/faculty');
-      else router.push('/student');
-    }
   };
 
   return (
@@ -83,7 +72,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role: user ? user.role : null,
         login,
         logout,
-        switchRoleQuick,
         isLoading,
       }}
     >

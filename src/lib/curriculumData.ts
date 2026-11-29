@@ -70,24 +70,13 @@ export const OFFICIAL_YSET_CURRICULUM_ROADMAP: SubjectTemplate[] = [
 
 /**
  * Builds full courses list mapped to both B.Tech CSE and B.Tech AIML (Proxima EduTech)
+ * Ready for real faculty assignment by Program Manager
  */
 export function buildRoadmapCourses(): Course[] {
   const result: Course[] = [];
 
   // B.Tech CSE mapping
   OFFICIAL_YSET_CURRICULUM_ROADMAP.forEach((item, index) => {
-    // Initial lead teachers assigned to 3rd & 4th sem core subjects
-    let facId: string | undefined = undefined;
-    let facName: string | undefined = undefined;
-
-    if (item.code === 'BPCC3001' || item.code === 'BPCC3004') {
-      facId = 'user-fac-1';
-      facName = 'Prof. Rajesh Kumar';
-    } else if (item.code === 'BPCC3003' || item.code === 'BPCC3005') {
-      facId = 'user-fac-2';
-      facName = 'Prof. Rohit Shenoy';
-    }
-
     result.push({
       id: `course-cse-${index + 1}`,
       code: item.code,
@@ -96,25 +85,14 @@ export function buildRoadmapCourses(): Course[] {
       department_code: 'B.Tech CSE',
       semester: item.semester,
       credits: item.credits,
-      assigned_faculty_id: facId,
-      assigned_faculty_name: facName,
+      assigned_faculty_id: undefined,
+      assigned_faculty_name: undefined,
       created_at: '2024-01-01T00:00:00Z',
     });
   });
 
   // B.Tech AIML mapping
   OFFICIAL_YSET_CURRICULUM_ROADMAP.forEach((item, index) => {
-    let facId: string | undefined = undefined;
-    let facName: string | undefined = undefined;
-
-    if (item.code === 'BPCC3005' || item.code === 'BPCC4002' || item.code === 'BPCC5001') {
-      facId = 'user-fac-2';
-      facName = 'Prof. Rohit Shenoy';
-    } else if (item.code === 'BPCC3001' || item.code === 'BPCC3003') {
-      facId = 'user-fac-1';
-      facName = 'Prof. Rajesh Kumar';
-    }
-
     result.push({
       id: `course-aiml-${index + 1}`,
       code: `${item.code}-AI`,
@@ -123,8 +101,8 @@ export function buildRoadmapCourses(): Course[] {
       department_code: 'B.Tech AIML',
       semester: item.semester,
       credits: item.credits,
-      assigned_faculty_id: facId,
-      assigned_faculty_name: facName,
+      assigned_faculty_id: undefined,
+      assigned_faculty_name: undefined,
       created_at: '2024-01-01T00:00:00Z',
     });
   });

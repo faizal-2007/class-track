@@ -1,6 +1,7 @@
--- Seed Demo Data for Yenepoya School of Engineering & Technology
+-- Production Seed for Yenepoya School of Engineering & Technology (YSET)
 -- EduTech Partner: Proxima (Offering B.Tech CSE & B.Tech AIML)
--- 1 Admin, 2 Faculty, 10 Students, Programs, Sections, Academic Calendar, Classes
+-- Institutional Leadership: Dean, HOD (Sub-Admin), Program Manager
+-- Ready for real faculty & student data import
 
 -- 1. Departments / Programs (Proxima EduTech)
 INSERT INTO departments (id, code, name) VALUES
@@ -8,7 +9,7 @@ INSERT INTO departments (id, code, name) VALUES
 ('11111111-1111-1111-1111-111111111102', 'B.Tech AIML', 'Artificial Intelligence & Machine Learning (Proxima EduTech)')
 ON CONFLICT (id) DO NOTHING;
 
--- 2. Profiles (Institutional Governance Hierarchy: 1. Dean, 2. HOD Sub-Admin, 3. Program Manager, 4. Faculty, 5. Students)
+-- 2. Profiles (Institutional Governance: 1. Dean, 2. HOD Sub-Admin, 3. Program Manager)
 INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id, phone) VALUES
 -- 1. Dean (Head of Institution)
 ('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean)', 'dean', 'YSET-DEAN-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
@@ -17,26 +18,11 @@ INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id,
 ('22222222-2222-2222-2222-222222222002', 'dr.prabhakara@yenepoya.edu.in', 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)', 'sub_admin', 'YSET-HOD-CSE', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
 
 -- 3. Program Manager (Leading Role: Proxima EduTech)
-('22222222-2222-2222-2222-222222222010', 'yashwinvshettighar@yenepoya.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999'),
-
--- 4. Faculty (Teaching Staff - HOD removed as faculty)
-('22222222-2222-2222-2222-222222222020', 'prof.rajesh@yenepoya.edu.in', 'Prof. Rajesh Kumar (Faculty - CSE)', 'faculty', 'YSET-FAC-031', '11111111-1111-1111-1111-111111111101', '+91 9845044556'),
-('22222222-2222-2222-2222-222222222003', 'prof.rohit@yenepoya.edu.in', 'Prof. Rohit Shenoy (Faculty - AIML, Proxima)', 'faculty', 'YSET-FAC-078', '11111111-1111-1111-1111-111111111102', '+91 9845034567'),
-
--- Students (10) - B.Tech CSE Cohort (1-5) and B.Tech AIML Cohort (6-10)
-('33333333-3333-3333-3333-333333333001', 'mohammed.faizan@yenepoya.edu.in', 'Mohammed Faizan', 'student', '4YE21CS045', '11111111-1111-1111-1111-111111111101', '+91 9845000001'),
-('33333333-3333-3333-3333-333333333002', 'ayesha.siddeeq@yenepoya.edu.in', 'Ayesha Siddeeq', 'student', '4YE21CS012', '11111111-1111-1111-1111-111111111101', '+91 9845000002'),
-('33333333-3333-3333-3333-333333333003', 'prathik.shetty@yenepoya.edu.in', 'Prathik Shetty', 'student', '4YE21CS062', '11111111-1111-1111-1111-111111111101', '+91 9845000003'),
-('33333333-3333-3333-3333-333333333004', 'ananya.rao@yenepoya.edu.in', 'Ananya Rao', 'student', '4YE21CS008', '11111111-1111-1111-1111-111111111101', '+91 9845000004'),
-('33333333-3333-3333-3333-333333333005', 'nihal.sheikh@yenepoya.edu.in', 'Nihal Sheikh', 'student', '4YE21CS054', '11111111-1111-1111-1111-111111111101', '+91 9845000005'),
-('33333333-3333-3333-3333-333333333006', 'deeksha.kulal@yenepoya.edu.in', 'Deeksha Kulal', 'student', '4YE21AI028', '11111111-1111-1111-1111-111111111102', '+91 9845000006'),
-('33333333-3333-3333-3333-333333333007', 'abdul.hadi@yenepoya.edu.in', 'Abdul Hadi', 'student', '4YE21AI002', '11111111-1111-1111-1111-111111111102', '+91 9845000007'),
-('33333333-3333-3333-3333-333333333008', 'sneha.kamath@yenepoya.edu.in', 'Sneha Kamath', 'student', '4YE21AI075', '11111111-1111-1111-1111-111111111102', '+91 9845000008'),
-('33333333-3333-3333-3333-333333333009', 'karthik.poojary@yenepoya.edu.in', 'Karthik Poojary', 'student', '4YE21AI039', '11111111-1111-1111-1111-111111111102', '+91 9845000009'),
-('33333333-3333-3333-3333-333333333010', 'fathima.zahra@yenepoya.edu.in', 'Fathima Zahra', 'student', '4YE21AI031', '11111111-1111-1111-1111-111111111102', '+91 9845000010')
+('22222222-2222-2222-2222-222222222010', 'yashwin.shettighar@proxima.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999')
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. Courses (Official 8-Semester Curriculum Roadmap for Proxima EduTech - CSE & AIML)
+-- Ready for real faculty assignment by Program Manager
 INSERT INTO courses (id, code, name, department_id, semester, credits, assigned_faculty_id) VALUES
 -- Semester 1
 ('44444444-4444-4444-4444-000000000101', 'BAEC1008A', 'Communicative English', '11111111-1111-1111-1111-111111111101', 1, 3, NULL),
@@ -56,73 +42,30 @@ INSERT INTO courses (id, code, name, department_id, semester, credits, assigned_
 ('44444444-4444-4444-4444-000000000206', 'BMNC2006', 'Environmental Science', '11111111-1111-1111-1111-111111111101', 2, 2, NULL),
 ('44444444-4444-4444-4444-000000000207', 'BAEC2008B', 'Professional Writing Skills in English', '11111111-1111-1111-1111-111111111101', 2, 3, NULL),
 
--- Semester 3 (Active Semester)
-('44444444-4444-4444-4444-000000000301', 'BPCC3001', 'Database Management Systems', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222020'),
+-- Semester 3
+('44444444-4444-4444-4444-000000000301', 'BPCC3001', 'Database Management Systems', '11111111-1111-1111-1111-111111111101', 3, 4, NULL),
 ('44444444-4444-4444-4444-000000000302', 'BESC3002', 'Mathematics for Data Science', '11111111-1111-1111-1111-111111111101', 3, 4, NULL),
-('44444444-4444-4444-4444-000000000303', 'BPCC3003', 'Computer Networks', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222020'),
-('44444444-4444-4444-4444-000000000304', 'BPCC3004', 'Software Engineering', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222020'),
-('44444444-4444-4444-4444-000000000305', 'BPCC3005', 'Artificial Intelligence for Real World Application', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222003'),
+('44444444-4444-4444-4444-000000000303', 'BPCC3003', 'Computer Networks', '11111111-1111-1111-1111-111111111101', 3, 4, NULL),
+('44444444-4444-4444-4444-000000000304', 'BPCC3004', 'Software Engineering', '11111111-1111-1111-1111-111111111101', 3, 4, NULL),
+('44444444-4444-4444-4444-000000000305', 'BPCC3005', 'Artificial Intelligence for Real World Application', '11111111-1111-1111-1111-111111111101', 3, 4, NULL),
 ('44444444-4444-4444-4444-000000000306', 'BAEC3006', 'Fundamentals of Web Development', '11111111-1111-1111-1111-111111111101', 3, 3, NULL),
 
 -- Semester 4
 ('44444444-4444-4444-4444-000000000401', 'BPCC4001', 'Theory of Computation', '11111111-1111-1111-1111-111111111101', 4, 4, NULL),
-('44444444-4444-4444-4444-000000000402', 'BPCC4002', 'Machine Learning for Real World Application', '11111111-1111-1111-1111-111111111101', 4, 4, '22222222-2222-2222-2222-222222222003'),
+('44444444-4444-4444-4444-000000000402', 'Machine Learning for Real World Application', '11111111-1111-1111-1111-111111111101', 4, 4, NULL),
 ('44444444-4444-4444-4444-000000000403', 'BPCC4003', 'Cloud Computing Architecture', '11111111-1111-1111-1111-111111111101', 4, 4, NULL),
 ('44444444-4444-4444-4444-000000000404', 'BPCC4004', 'Core Java', '11111111-1111-1111-1111-111111111101', 4, 4, NULL),
 ('44444444-4444-4444-4444-000000000405', 'BPCC4005', 'Python Data Science Libraries and ML Algorithms', '11111111-1111-1111-1111-111111111101', 4, 4, NULL),
 ('44444444-4444-4444-4444-000000000406', 'BHSS4006', 'Universal Human Values-I', '11111111-1111-1111-1111-111111111101', 4, 2, NULL),
 
 -- B.Tech AIML Specific Track Offerings
-('44444444-4444-4444-4444-000000000307', 'BPCC3005-AI', 'Artificial Intelligence for Real World Application (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, '22222222-2222-2222-2222-222222222003'),
-('44444444-4444-4444-4444-000000000308', 'BPCC3001-AI', 'Database Management Systems (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, '22222222-2222-2222-2222-222222222020')
+('44444444-4444-4444-4444-000000000307', 'BPCC3005-AI', 'Artificial Intelligence for Real World Application (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, NULL),
+('44444444-4444-4444-4444-000000000308', 'BPCC3001-AI', 'Database Management Systems (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, NULL)
 ON CONFLICT (id) DO NOTHING;
 
--- 4. Sections (3rd Semester Active Batches)
-INSERT INTO sections (id, course_id, name, semester, academic_year) VALUES
-('55555555-5555-5555-5555-555555555001', '44444444-4444-4444-4444-000000000301', 'B.Tech CSE - 3rd Sem Section A', 3, '2025-2026'),
-('55555555-5555-5555-5555-555555555002', '44444444-4444-4444-4444-000000000303', 'B.Tech CSE - 3rd Sem Section B', 3, '2025-2026'),
-('55555555-5555-5555-5555-555555555003', '44444444-4444-4444-4444-000000000307', 'B.Tech AIML - 3rd Sem Section A', 3, '2025-2026'),
-('55555555-5555-5555-5555-555555555004', '44444444-4444-4444-4444-000000000308', 'B.Tech AIML - 3rd Sem Section B', 3, '2025-2026')
-ON CONFLICT (id) DO NOTHING;
-
--- 5. Enrollments
-INSERT INTO enrollments (student_id, section_id) VALUES
--- Enroll B.Tech CSE Students into 3rd Sem Section A (DBMS)
-('33333333-3333-3333-3333-333333333001', '55555555-5555-5555-5555-555555555001'),
-('33333333-3333-3333-3333-333333333002', '55555555-5555-5555-5555-555555555001'),
-('33333333-3333-3333-3333-333333333003', '55555555-5555-5555-5555-555555555001'),
-('33333333-3333-3333-3333-333333333004', '55555555-5555-5555-5555-555555555001'),
-('33333333-3333-3333-3333-333333333005', '55555555-5555-5555-5555-555555555001'),
-
--- Enroll B.Tech CSE Students into 3rd Sem Section B (Computer Networks)
-('33333333-3333-3333-3333-333333333001', '55555555-5555-5555-5555-555555555002'),
-('33333333-3333-3333-3333-333333333002', '55555555-5555-5555-5555-555555555002'),
-('33333333-3333-3333-3333-333333333003', '55555555-5555-5555-5555-555555555002'),
-
--- Enroll B.Tech AIML Students into 3rd Sem Section A (AI Real World)
-('33333333-3333-3333-3333-333333333006', '55555555-5555-5555-5555-555555555003'),
-('33333333-3333-3333-3333-333333333007', '55555555-5555-5555-5555-555555555003'),
-('33333333-3333-3333-3333-333333333008', '55555555-5555-5555-5555-555555555003'),
-('33333333-3333-3333-3333-333333333009', '55555555-5555-5555-5555-555555555003'),
-('33333333-3333-3333-3333-333333333010', '55555555-5555-5555-5555-555555555003'),
-
--- Enroll B.Tech AIML Students into 3rd Sem Section B (DBMS)
-('33333333-3333-3333-3333-333333333006', '55555555-5555-5555-5555-555555555004'),
-('33333333-3333-3333-3333-333333333007', '55555555-5555-5555-5555-555555555004')
-ON CONFLICT DO NOTHING;
-
--- 6. Academic Calendar
+-- 4. Academic Calendar
 INSERT INTO academic_calendar (title, type, start_date, end_date, description) VALUES
-('Odd Semester 2024-25 Commencement', 'semester_boundary', '2024-09-02', '2024-09-02', 'Official commencement of classes for 3rd, 5th, and 7th semester.'),
-('Gandhi Jayanti Holiday', 'holiday', '2024-10-02', '2024-10-02', 'National Holiday on account of Gandhi Jayanti.'),
-('Internal Assessment I (IA-1)', 'exam', '2024-10-21', '2024-10-26', 'First continuous internal evaluation test for all engineering branches.'),
-('Deepavali Vacations', 'holiday', '2024-10-31', '2024-11-02', 'Institution closed for Deepavali celebrations.'),
-('Yenepoya Tech Fest (INVICTUS 2024)', 'event', '2024-11-15', '2024-11-16', 'Annual inter-college technological and coding symposium.'),
-('Internal Assessment II (IA-2)', 'exam', '2024-12-09', '2024-12-14', 'Second internal evaluation and lab assessments.');
-
--- 7. Classes for Today & Weekly Timetable
-INSERT INTO classes (id, section_id, faculty_id, room, class_date, start_time, end_time, is_recurring, day_of_week, topic) VALUES
-('66666666-6666-6666-6666-666666666001', '55555555-5555-5555-5555-555555555001', '22222222-2222-2222-2222-222222222020', 'LH-302', CURRENT_DATE, '09:30:00', '10:30:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Relational Model, ER Diagrams & Normalization'),
-('66666666-6666-6666-6666-666666666002', '55555555-5555-5555-5555-555555555002', '22222222-2222-2222-2222-222222222020', 'LH-302', CURRENT_DATE, '11:00:00', '12:00:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'TCP/IP Model, Flow Control & Congestion Routing'),
-('66666666-6666-6666-6666-666666666003', '55555555-5555-5555-5555-555555555003', '22222222-2222-2222-2222-222222222003', 'AI-LAB-104', CURRENT_DATE, '14:00:00', '16:00:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Heuristic Search, A* Algorithm & Game Theory')
-ON CONFLICT (id) DO NOTHING;
+('Odd Semester Academic Commencement', 'semester_boundary', '2025-09-01', '2025-09-01', 'Official commencement of academic sessions for B.Tech CSE & B.Tech AIML (Proxima EduTech).'),
+('Internal Assessment I', 'exam', '2025-10-20', '2025-10-25', 'First continuous internal evaluation test for all engineering branches.'),
+('Yenepoya INVICTUS Tech Symposium', 'event', '2025-11-14', '2025-11-15', 'Annual National level technical symposium & hackathon in collaboration with Proxima.'),
+('Semester End Theory Examinations', 'exam', '2026-01-05', '2026-01-23', 'Final university semester end examinations.');

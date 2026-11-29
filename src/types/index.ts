@@ -9,6 +9,7 @@ export interface Profile {
   department_id?: string;
   department_name?: string;
   phone?: string;
+  password?: string;
   avatar_url?: string;
   created_at: string;
 }

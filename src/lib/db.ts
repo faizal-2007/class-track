@@ -21,8 +21,8 @@ import {
   INITIAL_ATTENDANCE_RECORDS 
 } from './mockData';
 
-// Storage keys for browser persistence
-const STORAGE_PREFIX = 'classtrack_';
+// Storage keys for browser persistence (Production V3 clean store)
+const STORAGE_PREFIX = 'classtrack_prod_v3_';
 
 class DataStore {
   private profiles: Profile[] = [...INITIAL_PROFILES];
@@ -51,52 +51,15 @@ class DataStore {
         return item ? JSON.parse(item) : null;
       };
 
-      const storedProfiles = getStored('profiles');
-      if (storedProfiles && storedProfiles.some((p: Profile) => p.role === 'sub_admin')) {
-        this.profiles = storedProfiles;
-      } else {
-        this.profiles = [...INITIAL_PROFILES];
-        this.saveToStorage('profiles', this.profiles);
-      }
-      this.departments = getStored('departments') || this.departments;
-
-      // Ensure updated curriculum roadmap is loaded if storage has legacy mock data
-      const storedCourses = getStored('courses');
-      if (storedCourses && storedCourses.length >= 10) {
-        this.courses = storedCourses;
-      } else {
-        this.courses = [...INITIAL_COURSES];
-        this.saveToStorage('courses', this.courses);
-      }
-
-      const storedSections = getStored('sections');
-      if (storedSections && storedSections.some((s: Section) => s.id === 'sec-cse-3a')) {
-        this.sections = storedSections;
-      } else {
-        this.sections = [...INITIAL_SECTIONS];
-        this.saveToStorage('sections', this.sections);
-      }
-
-      const storedEnrollments = getStored('enrollments');
-      if (storedEnrollments && storedEnrollments.some((e: Enrollment) => e.section_id === 'sec-cse-3a')) {
-        this.enrollments = storedEnrollments;
-      } else {
-        this.enrollments = [...INITIAL_ENROLLMENTS];
-        this.saveToStorage('enrollments', this.enrollments);
-      }
-
-      this.calendar = getStored('calendar') || this.calendar;
-
-      const storedClasses = getStored('classes');
-      if (storedClasses && storedClasses.some((c: ClassSession) => c.section_id === 'sec-cse-3a')) {
-        this.classes = storedClasses;
-      } else {
-        this.classes = [...INITIAL_CLASSES];
-        this.saveToStorage('classes', this.classes);
-      }
-
-      this.sessions = getStored('sessions') || this.sessions;
-      this.records = getStored('records') || this.records;
+      this.profiles = getStored('profiles') || [...INITIAL_PROFILES];
+      this.departments = getStored('departments') || [...INITIAL_DEPARTMENTS];
+      this.courses = getStored('courses') || [...INITIAL_COURSES];
+      this.sections = getStored('sections') || [...INITIAL_SECTIONS];
+      this.enrollments = getStored('enrollments') || [...INITIAL_ENROLLMENTS];
+      this.calendar = getStored('calendar') || [...INITIAL_CALENDAR];
+      this.classes = getStored('classes') || [...INITIAL_CLASSES];
+      this.sessions = getStored('sessions') || [];
+      this.records = getStored('records') || [];
     } catch (e) {
       console.warn('LocalStorage access issue:', e);
     }
@@ -124,10 +87,33 @@ class DataStore {
     return this.profiles.find(p => p.email.toLowerCase() === email.toLowerCase()) || null;
   }
 
+  authenticateUser(email: string, password?: string): { success: boolean; user?: Profile; error?: string } {
+    const trimmedEmail = email.trim().toLowerCase();
+    const profile = this.profiles.find(p => p.email.toLowerCase() === trimmedEmail);
+    if (!profile) {
+      return { 
+        success: false, 
+        error: 'No account registered with this institutional email ID. Please contact your Program Manager.' 
+      };
+    }
+
+    if (profile.password && password) {
+      if (profile.password !== password) {
+        return { 
+          success: false, 
+          error: 'Invalid password. Please check your credentials or contact the Program Manager to reset your password.' 
+        };
+      }
+    }
+
+    return { success: true, user: profile };
+  }
+
   addProfile(profile: Omit<Profile, 'id' | 'created_at'>): Profile {
     const newProfile: Profile = {
       ...profile,
       id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      password: profile.password || profile.usn_faculty_id || 'Yenepoya@2025',
       created_at: new Date().toISOString(),
     };
     this.profiles.push(newProfile);
@@ -187,6 +173,7 @@ class DataStore {
         department_id: stu.department_id,
         department_name: dept?.name,
         phone: stu.phone || '',
+        password: stu.usn_faculty_id || 'Yenepoya@2025',
         created_at: new Date().toISOString(),
       };
       this.profiles.push(newStu);
