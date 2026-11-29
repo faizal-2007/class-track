@@ -57,7 +57,7 @@ export default function Navbar() {
       <div className="bg-[#1e3a8a] text-white text-[11px] px-4 py-1.5 flex justify-between items-center tracking-wide font-medium">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#92d40e] animate-pulse"></span>
-          <span>Yenepoya School of Engineering & Technology — Academic Attendance Portal</span>
+          <span>Yenepoya School of Engineering &amp; Technology <span className="text-[#92d40e] font-bold">× Proxima</span> — Academic Attendance Portal</span>
         </div>
         <div className="hidden sm:flex items-center gap-3">
           <span className="opacity-90">Demo Role Switcher:</span>
@@ -104,7 +104,9 @@ export default function Navbar() {
                   Live
                 </span>
               </span>
-              <p className="text-[10px] text-gray-500 font-medium">Smart QR Attendance System</p>
+              <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
+                EduTech Partner: <strong className="text-[#1e3a8a]">Proxima</strong>
+              </p>
             </div>
           </Link>
 

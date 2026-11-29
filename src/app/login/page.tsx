@@ -41,15 +41,20 @@ export default function LoginPage() {
               />
             </div>
             
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#92d40e]/15 text-[#4e7900] border border-[#92d40e]/30 mb-3">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Official Attendance Portal
-            </span>
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#92d40e]/15 text-[#4e7900] border border-[#92d40e]/30">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Official Attendance Portal
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-blue-50 text-[#1e3a8a] border border-blue-200">
+                EduTech Partner: Proxima
+              </span>
+            </div>
 
             <h1 className="text-2xl font-black text-[#1e3a8a] tracking-tight">
               Class Track
             </h1>
             <p className="text-xs text-gray-600 mt-2 leading-relaxed">
-              Secure QR-code and time-bound dynamic token attendance management system for students and faculty of Yenepoya School of Engineering & Technology.
+              Attendance management system for <strong>Yenepoya School of Engineering &amp; Technology</strong> in collaboration with EduTech partner <strong>Proxima</strong>, powering <strong>B.Tech CSE</strong> and <strong>B.Tech AIML</strong> programs.
             </p>
 
             <div className="mt-6 space-y-2 text-xs text-gray-500">

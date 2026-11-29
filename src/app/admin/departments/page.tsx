@@ -79,6 +79,21 @@ export default function AdminDepartmentsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Proxima Partnership Banner */}
+      <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="px-2.5 py-1 rounded-md text-xs font-black bg-[#1e3a8a] text-white">
+            EduTech Partner: Proxima
+          </span>
+          <p className="text-xs text-gray-700">
+            Curriculum Offerings: <strong>B.Tech CSE</strong> and <strong>B.Tech AIML</strong>
+          </p>
+        </div>
+        <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded border border-emerald-200 w-fit">
+          2 Active Programs
+        </span>
+      </div>
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <Link
