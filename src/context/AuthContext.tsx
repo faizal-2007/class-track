@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (profile) {
       setUser(profile);
       localStorage.setItem(CURRENT_USER_KEY, profile.id);
-      if (profile.role === 'admin') router.push('/admin');
+      if (profile.role === 'admin' || profile.role === 'dean' || profile.role === 'sub_admin') router.push('/admin');
       else if (profile.role === 'program_manager') router.push('/manager');
       else if (profile.role === 'faculty') router.push('/faculty');
       else router.push('/student');
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (sample) {
       setUser(sample);
       localStorage.setItem(CURRENT_USER_KEY, sample.id);
-      if (targetRole === 'admin') router.push('/admin');
+      if (targetRole === 'admin' || targetRole === 'dean' || targetRole === 'sub_admin') router.push('/admin');
       else if (targetRole === 'program_manager') router.push('/manager');
       else if (targetRole === 'faculty') router.push('/faculty');
       else router.push('/student');

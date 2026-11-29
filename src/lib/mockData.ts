@@ -28,23 +28,35 @@ export const INITIAL_DEPARTMENTS: Department[] = [
 ];
 
 export const INITIAL_PROFILES: Profile[] = [
-  // 1 Admin (Dean)
+  // 1. Dean (Head of the Institution / Top Administrator)
   {
     id: 'user-admin-1',
     email: 'admin@yenepoya.edu.in',
-    full_name: 'Dr. R. G. D\'Souza',
-    role: 'admin',
-    usn_faculty_id: 'YSET-ADM-01',
+    full_name: 'Dr. R. G. D\'Souza (Dean)',
+    role: 'dean',
+    usn_faculty_id: 'YSET-DEAN-01',
     department_id: 'dept-cse',
-    department_name: 'Computer Science & Engineering (Proxima EduTech)',
+    department_name: 'School of Engineering & Technology',
     phone: '+91 98450 12345',
     created_at: '2024-01-15T09:00:00Z',
   },
-  // Program Manager (Leading Role: Proxima EduTech & YSET)
+  // 2. HOD (Sub-Admin after Dean)
+  {
+    id: 'user-subadmin-1',
+    email: 'dr.prabhakara@yenepoya.edu.in',
+    full_name: 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)',
+    role: 'sub_admin',
+    usn_faculty_id: 'YSET-HOD-CSE',
+    department_id: 'dept-cse',
+    department_name: 'Computer Science & Engineering',
+    phone: '+91 98450 23456',
+    created_at: '2024-01-20T09:00:00Z',
+  },
+  // 3. Program Manager (Leading Role: Proxima EduTech)
   {
     id: 'user-pm-1',
     email: 'yashwin.shettighar@proxima.edu.in',
-    full_name: 'Mr. Yashwin V Shettighar',
+    full_name: 'Mr. Yashwin V Shettighar (Program Manager)',
     role: 'program_manager',
     usn_faculty_id: 'PRX-PM-01',
     department_id: 'dept-cse',
@@ -52,16 +64,16 @@ export const INITIAL_PROFILES: Profile[] = [
     phone: '+91 98450 99999',
     created_at: '2024-01-10T09:00:00Z',
   },
-  // 2 Faculty (HOD & Proxima Academic Leads)
+  // 4. Faculty (Teaching Staff - HOD removed as faculty)
   {
     id: 'user-fac-1',
-    email: 'dr.prabhakara@yenepoya.edu.in',
-    full_name: 'Dr. Prabhakara B. K',
+    email: 'prof.rajesh@yenepoya.edu.in',
+    full_name: 'Prof. Rajesh Kumar',
     role: 'faculty',
-    usn_faculty_id: 'YSET-FAC-042',
+    usn_faculty_id: 'YSET-FAC-031',
     department_id: 'dept-cse',
     department_name: 'Computer Science & Engineering (Proxima EduTech)',
-    phone: '+91 98450 23456',
+    phone: '+91 98450 44556',
     created_at: '2024-02-01T09:00:00Z',
   },
   {
@@ -295,7 +307,7 @@ export const INITIAL_CLASSES: ClassSession[] = [
     course_code: 'BPCC3001',
     course_name: 'Database Management Systems',
     faculty_id: 'user-fac-1',
-    faculty_name: 'Dr. Prabhakara B. K',
+    faculty_name: 'Prof. Rajesh Kumar',
     room: 'LH-302',
     class_date: getTodayStr(),
     start_time: '09:30',
@@ -311,7 +323,7 @@ export const INITIAL_CLASSES: ClassSession[] = [
     course_code: 'BPCC3003',
     course_name: 'Computer Networks',
     faculty_id: 'user-fac-1',
-    faculty_name: 'Dr. Prabhakara B. K',
+    faculty_name: 'Prof. Rajesh Kumar',
     room: 'LH-302',
     class_date: getTodayStr(),
     start_time: '11:15',

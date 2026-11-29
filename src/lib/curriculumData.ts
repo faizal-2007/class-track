@@ -82,7 +82,7 @@ export function buildRoadmapCourses(): Course[] {
 
     if (item.code === 'BPCC3001' || item.code === 'BPCC3004') {
       facId = 'user-fac-1';
-      facName = 'Dr. Prabhakara B. K';
+      facName = 'Prof. Rajesh Kumar';
     } else if (item.code === 'BPCC3003' || item.code === 'BPCC3005') {
       facId = 'user-fac-2';
       facName = 'Prof. Rohit Shenoy';
@@ -112,7 +112,7 @@ export function buildRoadmapCourses(): Course[] {
       facName = 'Prof. Rohit Shenoy';
     } else if (item.code === 'BPCC3001' || item.code === 'BPCC3003') {
       facId = 'user-fac-1';
-      facName = 'Dr. Prabhakara B. K';
+      facName = 'Prof. Rajesh Kumar';
     }
 
     result.push({

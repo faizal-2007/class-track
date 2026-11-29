@@ -8,16 +8,19 @@ INSERT INTO departments (id, code, name) VALUES
 ('11111111-1111-1111-1111-111111111102', 'B.Tech AIML', 'Artificial Intelligence & Machine Learning (Proxima EduTech)')
 ON CONFLICT (id) DO NOTHING;
 
--- 2. Profiles
--- Admin
+-- 2. Profiles (Institutional Governance Hierarchy: 1. Dean, 2. HOD Sub-Admin, 3. Program Manager, 4. Faculty, 5. Students)
 INSERT INTO profiles (id, email, full_name, role, usn_faculty_id, department_id, phone) VALUES
-('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean / Admin)', 'admin', 'YSET-ADM-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
+-- 1. Dean (Head of Institution)
+('22222222-2222-2222-2222-222222222001', 'admin@yenepoya.edu.in', 'Dr. R. G. D''Souza (Dean)', 'dean', 'YSET-DEAN-01', '11111111-1111-1111-1111-111111111101', '+91 9845012345'),
 
--- Program Manager (Leading Role: Proxima EduTech)
-('22222222-2222-2222-2222-222222222010', 'yashwin.shettighar@proxima.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999'),
+-- 2. HOD (Sub-Admin after Dean)
+('22222222-2222-2222-2222-222222222002', 'dr.prabhakara@yenepoya.edu.in', 'Dr. Prabhakara B. K (HOD - CSE / Sub-Admin)', 'sub_admin', 'YSET-HOD-CSE', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
 
--- Faculty (2)
-('22222222-2222-2222-2222-222222222002', 'dr.prabhakara@yenepoya.edu.in', 'Dr. Prabhakara B. K (Prof. & HOD - CSE)', 'faculty', 'YSET-FAC-042', '11111111-1111-1111-1111-111111111101', '+91 9845023456'),
+-- 3. Program Manager (Leading Role: Proxima EduTech)
+('22222222-2222-2222-2222-222222222010', 'yashwinvshettighar@yenepoya.edu.in', 'Mr. Yashwin V Shettighar (Program Manager - Proxima)', 'program_manager', 'PRX-PM-01', '11111111-1111-1111-1111-111111111101', '+91 9845099999'),
+
+-- 4. Faculty (Teaching Staff - HOD removed as faculty)
+('22222222-2222-2222-2222-222222222020', 'prof.rajesh@yenepoya.edu.in', 'Prof. Rajesh Kumar (Faculty - CSE)', 'faculty', 'YSET-FAC-031', '11111111-1111-1111-1111-111111111101', '+91 9845044556'),
 ('22222222-2222-2222-2222-222222222003', 'prof.rohit@yenepoya.edu.in', 'Prof. Rohit Shenoy (Faculty - AIML, Proxima)', 'faculty', 'YSET-FAC-078', '11111111-1111-1111-1111-111111111102', '+91 9845034567'),
 
 -- Students (10) - B.Tech CSE Cohort (1-5) and B.Tech AIML Cohort (6-10)
@@ -54,10 +57,10 @@ INSERT INTO courses (id, code, name, department_id, semester, credits, assigned_
 ('44444444-4444-4444-4444-000000000207', 'BAEC2008B', 'Professional Writing Skills in English', '11111111-1111-1111-1111-111111111101', 2, 3, NULL),
 
 -- Semester 3 (Active Semester)
-('44444444-4444-4444-4444-000000000301', 'BPCC3001', 'Database Management Systems', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222002'),
+('44444444-4444-4444-4444-000000000301', 'BPCC3001', 'Database Management Systems', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222020'),
 ('44444444-4444-4444-4444-000000000302', 'BESC3002', 'Mathematics for Data Science', '11111111-1111-1111-1111-111111111101', 3, 4, NULL),
-('44444444-4444-4444-4444-000000000303', 'BPCC3003', 'Computer Networks', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222002'),
-('44444444-4444-4444-4444-000000000304', 'BPCC3004', 'Software Engineering', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222002'),
+('44444444-4444-4444-4444-000000000303', 'BPCC3003', 'Computer Networks', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222020'),
+('44444444-4444-4444-4444-000000000304', 'BPCC3004', 'Software Engineering', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222020'),
 ('44444444-4444-4444-4444-000000000305', 'BPCC3005', 'Artificial Intelligence for Real World Application', '11111111-1111-1111-1111-111111111101', 3, 4, '22222222-2222-2222-2222-222222222003'),
 ('44444444-4444-4444-4444-000000000306', 'BAEC3006', 'Fundamentals of Web Development', '11111111-1111-1111-1111-111111111101', 3, 3, NULL),
 
@@ -71,7 +74,7 @@ INSERT INTO courses (id, code, name, department_id, semester, credits, assigned_
 
 -- B.Tech AIML Specific Track Offerings
 ('44444444-4444-4444-4444-000000000307', 'BPCC3005-AI', 'Artificial Intelligence for Real World Application (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, '22222222-2222-2222-2222-222222222003'),
-('44444444-4444-4444-4444-000000000308', 'BPCC3001-AI', 'Database Management Systems (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, '22222222-2222-2222-2222-222222222002')
+('44444444-4444-4444-4444-000000000308', 'BPCC3001-AI', 'Database Management Systems (AIML)', '11111111-1111-1111-1111-111111111102', 3, 4, '22222222-2222-2222-2222-222222222020')
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. Sections (3rd Semester Active Batches)
@@ -119,7 +122,7 @@ INSERT INTO academic_calendar (title, type, start_date, end_date, description) V
 
 -- 7. Classes for Today & Weekly Timetable
 INSERT INTO classes (id, section_id, faculty_id, room, class_date, start_time, end_time, is_recurring, day_of_week, topic) VALUES
-('66666666-6666-6666-6666-666666666001', '55555555-5555-5555-5555-555555555001', '22222222-2222-2222-2222-222222222002', 'LH-302', CURRENT_DATE, '09:30:00', '10:30:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Software Requirements Specification & Agile Epics'),
-('66666666-6666-6666-6666-666666666002', '55555555-5555-5555-5555-555555555001', '22222222-2222-2222-2222-222222222002', 'LH-302', CURRENT_DATE, '11:00:00', '12:00:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Design Patterns and MVC Architecture in Web Apps'),
-('66666666-6666-6666-6666-666666666003', '55555555-5555-5555-5555-555555555004', '22222222-2222-2222-2222-222222222003', 'LAB-104', CURRENT_DATE, '14:00:00', '16:00:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Full-Stack REST APIs and Supabase Postgres Integrations')
+('66666666-6666-6666-6666-666666666001', '55555555-5555-5555-5555-555555555001', '22222222-2222-2222-2222-222222222020', 'LH-302', CURRENT_DATE, '09:30:00', '10:30:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Relational Model, ER Diagrams & Normalization'),
+('66666666-6666-6666-6666-666666666002', '55555555-5555-5555-5555-555555555002', '22222222-2222-2222-2222-222222222020', 'LH-302', CURRENT_DATE, '11:00:00', '12:00:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'TCP/IP Model, Flow Control & Congestion Routing'),
+('66666666-6666-6666-6666-666666666003', '55555555-5555-5555-5555-555555555003', '22222222-2222-2222-2222-222222222003', 'AI-LAB-104', CURRENT_DATE, '14:00:00', '16:00:00', TRUE, EXTRACT(DOW FROM CURRENT_DATE), 'Heuristic Search, A* Algorithm & Game Theory')
 ON CONFLICT (id) DO NOTHING;

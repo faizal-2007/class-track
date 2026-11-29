@@ -23,7 +23,7 @@ export default function Navbar() {
   const pathname = usePathname();
 
   const getNavLinks = () => {
-    if (role === 'admin') {
+    if (role === 'admin' || role === 'dean' || role === 'sub_admin') {
       return [
         { label: 'Overview', href: '/admin', icon: ShieldCheck },
         { label: 'Faculty', href: '/admin/faculty', icon: Users },
@@ -67,31 +67,42 @@ export default function Navbar() {
           <span className="w-2 h-2 rounded-full bg-[#92d40e] animate-pulse"></span>
           <span>Yenepoya School of Engineering &amp; Technology <span className="text-[#92d40e] font-bold">× Proxima</span> — Academic Attendance Portal</span>
         </div>
-        <div className="hidden sm:flex items-center gap-3">
-          <span className="opacity-90">Demo Role Switcher:</span>
+        <div className="hidden sm:flex items-center gap-1.5">
+          <span className="opacity-80 text-[10px] mr-1">Hierarchy:</span>
           <button 
-            onClick={() => switchRoleQuick('admin')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'admin' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+            onClick={() => switchRoleQuick('dean')}
+            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'dean' || role === 'admin' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+            title="1. Dean (Dr. R. G. D'Souza)"
           >
-            Admin
+            1. Dean
+          </button>
+          <button 
+            onClick={() => switchRoleQuick('sub_admin')}
+            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'sub_admin' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+            title="2. HOD - Computer Science (Dr. Prabhakara B. K)"
+          >
+            2. HOD (Sub-Admin)
           </button>
           <button 
             onClick={() => switchRoleQuick('program_manager')}
             className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'program_manager' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+            title="3. Program Manager (Mr. Yashwin V Shettighar)"
           >
-            Program Mgr
+            3. Program Mgr
           </button>
           <button 
             onClick={() => switchRoleQuick('faculty')}
             className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'faculty' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+            title="4. Faculty Teaching Staff"
           >
-            Faculty
+            4. Faculty
           </button>
           <button 
             onClick={() => switchRoleQuick('student')}
             className={`px-2 py-0.5 rounded text-[10px] transition-colors ${role === 'student' ? 'bg-[#92d40e] text-black font-bold' : 'bg-white/10 hover:bg-white/20'}`}
+            title="5. Student Cohorts"
           >
-            Student
+            5. Student
           </button>
         </div>
       </div>
@@ -156,15 +167,27 @@ export default function Navbar() {
                 <div className="flex items-center justify-end gap-1.5 mt-0.5">
                   <span className="text-[10px] font-mono text-gray-500 uppercase">{user.usn_faculty_id}</span>
                   <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
-                    user.role === 'admin' 
+                    user.role === 'dean' || user.role === 'admin'
                       ? 'bg-purple-100 text-purple-700' 
+                      : user.role === 'sub_admin'
+                      ? 'bg-blue-100 text-blue-800'
                       : user.role === 'program_manager'
                       ? 'bg-amber-100 text-amber-800'
                       : user.role === 'faculty' 
-                      ? 'bg-blue-100 text-blue-700' 
+                      ? 'bg-teal-100 text-teal-800' 
                       : 'bg-emerald-100 text-emerald-700'
                   }`}>
-                    {user.role === 'program_manager' ? 'Program Mgr' : user.role}
+                    {user.role === 'dean'
+                      ? 'Dean'
+                      : user.role === 'sub_admin'
+                      ? 'HOD / Sub-Admin'
+                      : user.role === 'program_manager'
+                      ? 'Program Mgr'
+                      : user.role === 'faculty'
+                      ? 'Faculty'
+                      : user.role === 'admin'
+                      ? 'Admin'
+                      : 'Student'}
                   </span>
                 </div>
               </div>

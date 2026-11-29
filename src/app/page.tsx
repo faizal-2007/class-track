@@ -13,6 +13,8 @@ export default function HomePage() {
     if (!isLoading) {
       if (!user) {
         router.push('/login');
+      } else if (role === 'admin' || role === 'dean' || role === 'sub_admin') {
+        router.push('/admin');
       } else if (role === 'program_manager') {
         router.push('/manager');
       } else {

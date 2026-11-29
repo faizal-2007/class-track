@@ -124,6 +124,7 @@ export default function LoginPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-2 mt-2">
+              {/* 1. Dean */}
               <button
                 type="button"
                 onClick={() => handleDemoLogin('admin@yenepoya.edu.in')}
@@ -134,8 +135,11 @@ export default function LoginPage() {
                     <Shield className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">Administrator</p>
-                    <p className="text-[10px] text-gray-500">Dr. R. G. D&apos;Souza (Dean)</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase px-1 rounded bg-purple-200 text-purple-900">Rank 1</span>
+                      <p className="text-xs font-bold text-gray-900">Dean (Head of Institution)</p>
+                    </div>
+                    <p className="text-[10px] text-gray-500">Dr. R. G. D&apos;Souza</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-semibold text-purple-700 group-hover:translate-x-0.5 transition-transform">
@@ -143,25 +147,7 @@ export default function LoginPage() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('yashwin.shettighar@proxima.edu.in')}
-                className="p-2.5 rounded-lg border border-amber-300 bg-amber-50/60 hover:bg-amber-50 text-left transition-colors flex items-center justify-between group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="p-1.5 rounded-md bg-amber-100 text-amber-800">
-                    <Briefcase className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900">Program Manager (Proxima)</p>
-                    <p className="text-[10px] text-gray-500">Mr. Yashwin V Shettighar</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-semibold text-amber-800 group-hover:translate-x-0.5 transition-transform">
-                  Enter &rarr;
-                </span>
-              </button>
-
+              {/* 2. HOD (Sub-Admin) */}
               <button
                 type="button"
                 onClick={() => handleDemoLogin('dr.prabhakara@yenepoya.edu.in')}
@@ -172,7 +158,10 @@ export default function LoginPage() {
                     <School className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">HOD of Computer Science</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase px-1 rounded bg-blue-200 text-blue-900">Rank 2</span>
+                      <p className="text-xs font-bold text-gray-900">HOD - Computer Science (Sub-Admin)</p>
+                    </div>
                     <p className="text-[10px] text-gray-500">Dr. Prabhakara B. K</p>
                   </div>
                 </div>
@@ -181,6 +170,53 @@ export default function LoginPage() {
                 </span>
               </button>
 
+              {/* 3. Program Manager */}
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('yashwin.shettighar@proxima.edu.in')}
+                className="p-2.5 rounded-lg border border-amber-300 bg-amber-50/60 hover:bg-amber-50 text-left transition-colors flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-md bg-amber-100 text-amber-800">
+                    <Briefcase className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase px-1 rounded bg-amber-200 text-amber-900">Rank 3</span>
+                      <p className="text-xs font-bold text-gray-900">Program Manager (Proxima)</p>
+                    </div>
+                    <p className="text-[10px] text-gray-500">Mr. Yashwin V Shettighar</p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-semibold text-amber-800 group-hover:translate-x-0.5 transition-transform">
+                  Enter &rarr;
+                </span>
+              </button>
+
+              {/* 4. Faculty */}
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('prof.rajesh@yenepoya.edu.in')}
+                className="p-2.5 rounded-lg border border-teal-200 bg-teal-50/50 hover:bg-teal-50 text-left transition-colors flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-md bg-teal-100 text-teal-700">
+                    <School className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase px-1 rounded bg-teal-200 text-teal-900">Rank 4</span>
+                      <p className="text-xs font-bold text-gray-900">Faculty (Teaching Staff)</p>
+                    </div>
+                    <p className="text-[10px] text-gray-500">Prof. Rajesh Kumar (CSE Track)</p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-semibold text-teal-700 group-hover:translate-x-0.5 transition-transform">
+                  Enter &rarr;
+                </span>
+              </button>
+
+              {/* 5. Student */}
               <button
                 type="button"
                 onClick={() => handleDemoLogin('mohammed.faizan@yenepoya.edu.in')}
@@ -191,7 +227,10 @@ export default function LoginPage() {
                     <GraduationCap className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-gray-900">Student</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase px-1 rounded bg-emerald-200 text-emerald-900">Rank 5</span>
+                      <p className="text-xs font-bold text-gray-900">Student</p>
+                    </div>
                     <p className="text-[10px] text-gray-500">Mohammed Faizan (4YE21CS045)</p>
                   </div>
                 </div>

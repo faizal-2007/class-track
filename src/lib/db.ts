@@ -51,7 +51,13 @@ class DataStore {
         return item ? JSON.parse(item) : null;
       };
 
-      this.profiles = getStored('profiles') || this.profiles;
+      const storedProfiles = getStored('profiles');
+      if (storedProfiles && storedProfiles.some((p: Profile) => p.role === 'sub_admin')) {
+        this.profiles = storedProfiles;
+      } else {
+        this.profiles = [...INITIAL_PROFILES];
+        this.saveToStorage('profiles', this.profiles);
+      }
       this.departments = getStored('departments') || this.departments;
 
       // Ensure updated curriculum roadmap is loaded if storage has legacy mock data

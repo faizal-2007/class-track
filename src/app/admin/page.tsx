@@ -24,6 +24,8 @@ export default function AdminDashboardPage() {
   const [deptCount, setDeptCount] = useState(0);
   const [totalRecords, setTotalRecords] = useState(0);
 
+  const isSubAdmin = user?.role === 'sub_admin';
+
   useEffect(() => {
     const profiles = db.getProfiles();
     setFacultyCount(profiles.filter(p => p.role === 'faculty').length);
@@ -37,16 +39,21 @@ export default function AdminDashboardPage() {
       {/* Admin institutional banner */}
       <div className="bg-gradient-to-r from-[#1e3a8a] via-[#1b9aaa] to-[#1e3a8a] text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div>
-          <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-[#92d40e] text-black">
-            Administrator Portal
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black mt-2 tracking-tight">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-[#92d40e] text-black">
+              {isSubAdmin ? 'Rank 2: Sub-Admin Portal' : 'Rank 1: Executive Dean Portal'}
+            </span>
+            <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-white/20 text-white border border-white/20">
+              {isSubAdmin ? 'HOD Computer Science & Engineering' : 'Head of Institution'}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             Yenepoya School of Engineering &amp; Technology
           </h1>
           <p className="text-xs text-blue-100 mt-1 flex items-center gap-2">
             <span>Signed in as: <strong>{user?.full_name}</strong></span>
             <span>•</span>
-            <span>Admin Designation: <strong>Dean / Academic Controller</strong></span>
+            <span>Designation: <strong>{isSubAdmin ? 'HOD - CSE / Sub-Admin' : 'Dean / Academic Head'}</strong></span>
           </p>
         </div>
 
@@ -58,6 +65,63 @@ export default function AdminDashboardPage() {
             <Upload className="w-4 h-4" />
             <span>Bulk CSV Import</span>
           </Link>
+        </div>
+      </div>
+
+      {/* Institutional Leadership Hierarchy Bar */}
+      <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] shadow-xs">
+        <p className="text-[11px] font-extrabold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#1e3a8a]" />
+          <span>Institutional Governance &amp; Administrative Hierarchy</span>
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+          <div className={`p-2.5 rounded-lg border flex flex-col justify-between ${
+            user?.role === 'dean' || user?.role === 'admin'
+              ? 'bg-purple-50 border-purple-300 ring-2 ring-purple-400/30'
+              : 'bg-gray-50 border-gray-200'
+          }`}>
+            <div>
+              <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded">1. Dean</span>
+              <p className="font-bold text-gray-900 mt-1">Dr. R. G. D&apos;Souza</p>
+            </div>
+            <p className="text-[10px] text-gray-500 mt-1">Executive Head of Institution</p>
+          </div>
+
+          <div className={`p-2.5 rounded-lg border flex flex-col justify-between ${
+            user?.role === 'sub_admin'
+              ? 'bg-blue-50 border-blue-300 ring-2 ring-blue-400/30'
+              : 'bg-gray-50 border-gray-200'
+          }`}>
+            <div>
+              <span className="text-[10px] font-black uppercase text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">2. HOD (Sub-Admin)</span>
+              <p className="font-bold text-gray-900 mt-1">Dr. Prabhakara B. K</p>
+            </div>
+            <p className="text-[10px] text-gray-500 mt-1">Sub-Admin &amp; HOD CSE</p>
+          </div>
+
+          <div className="p-2.5 rounded-lg border border-gray-200 bg-gray-50 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">3. Program Mgr</span>
+              <p className="font-bold text-gray-900 mt-1">Mr. Yashwin V Shettighar</p>
+            </div>
+            <p className="text-[10px] text-gray-500 mt-1">Proxima EduTech Partner Lead</p>
+          </div>
+
+          <div className="p-2.5 rounded-lg border border-gray-200 bg-gray-50 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-teal-700 bg-teal-100 px-1.5 py-0.5 rounded">4. Faculty</span>
+              <p className="font-bold text-gray-900 mt-1">Teaching Staff ({facultyCount})</p>
+            </div>
+            <p className="text-[10px] text-gray-500 mt-1">Prof. Rajesh &amp; Prof. Rohit</p>
+          </div>
+
+          <div className="p-2.5 rounded-lg border border-gray-200 bg-gray-50 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">5. Students</span>
+              <p className="font-bold text-gray-900 mt-1">Cohorts ({studentCount})</p>
+            </div>
+            <p className="text-[10px] text-gray-500 mt-1">B.Tech CSE &amp; AIML Students</p>
+          </div>
         </div>
       </div>
 
