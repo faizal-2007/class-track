@@ -25,12 +25,13 @@ CREATE TABLE IF NOT EXISTS profiles (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 3. Courses (with Assigned Faculty Lead)
+-- 3. Courses (with Assigned Faculty Lead and Semester Roadmap)
 CREATE TABLE IF NOT EXISTS courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     code VARCHAR(50) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+    semester INTEGER CHECK (semester BETWEEN 1 AND 8),
     credits INTEGER DEFAULT 3,
     assigned_faculty_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()

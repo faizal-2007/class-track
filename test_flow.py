@@ -22,7 +22,18 @@ def get_req(path):
         return resp.status, resp.read().decode('utf-8')
 
 print('--- STEP 1: Verify Server Pages ---')
-pages = ['/login', '/admin', '/faculty', '/student', '/student/scan', '/faculty/classes']
+pages = [
+    '/login', 
+    '/admin', 
+    '/faculty', 
+    '/student', 
+    '/student/scan', 
+    '/faculty/classes',
+    '/manager',
+    '/manager/faculty',
+    '/manager/subjects',
+    '/manager/resets'
+]
 for p in pages:
     code, html = get_req(p)
     assert code == 200, f'Page {p} returned {code}'

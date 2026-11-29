@@ -9,6 +9,7 @@ import {
   AttendanceSession, 
   AttendanceRecord 
 } from '@/types';
+import { buildRoadmapCourses } from './curriculumData';
 
 // Academic Programs offered in collaboration with EduTech partner Proxima
 export const INITIAL_DEPARTMENTS: Department[] = [
@@ -189,75 +190,42 @@ export const INITIAL_PROFILES: Profile[] = [
   },
 ];
 
-// Courses offered under B.Tech CSE & B.Tech AIML (Proxima EduTech)
-export const INITIAL_COURSES: Course[] = [
-  // B.Tech CSE
-  { 
-    id: 'course-1', 
-    code: 'CSE-ROADMAP-1', 
-    name: 'B.Tech CSE Core Track 1', 
-    department_id: 'dept-cse', 
-    credits: 4,
-    assigned_faculty_id: 'user-fac-1',
-    assigned_faculty_name: 'Dr. Prabhakara B. K'
-  },
-  { 
-    id: 'course-2', 
-    code: 'CSE-ROADMAP-2', 
-    name: 'B.Tech CSE Core Track 2', 
-    department_id: 'dept-cse', 
-    credits: 4,
-    assigned_faculty_id: 'user-fac-1',
-    assigned_faculty_name: 'Dr. Prabhakara B. K'
-  },
-  // B.Tech AIML
-  { 
-    id: 'course-3', 
-    code: 'AIML-ROADMAP-1', 
-    name: 'B.Tech AIML Core Track 1', 
-    department_id: 'dept-aiml', 
-    credits: 4,
-    assigned_faculty_id: 'user-fac-2',
-    assigned_faculty_name: 'Prof. Rohit Shenoy'
-  },
-  { 
-    id: 'course-4', 
-    code: 'AIML-ROADMAP-2', 
-    name: 'B.Tech AIML Core Track 2', 
-    department_id: 'dept-aiml', 
-    credits: 4,
-    assigned_faculty_id: 'user-fac-2',
-    assigned_faculty_name: 'Prof. Rohit Shenoy'
-  },
-];
+// Full 8-Semester Curriculum Roadmap Courses for B.Tech CSE & B.Tech AIML (Proxima EduTech)
+export const INITIAL_COURSES: Course[] = buildRoadmapCourses();
 
 export const INITIAL_SECTIONS: Section[] = [
-  { id: 'sec-1', course_id: 'course-1', name: 'B.Tech CSE - Section A', semester: 5, academic_year: '2024-2025' },
-  { id: 'sec-2', course_id: 'course-2', name: 'B.Tech CSE - Section A', semester: 5, academic_year: '2024-2025' },
-  { id: 'sec-3', course_id: 'course-3', name: 'B.Tech AIML - Section A', semester: 5, academic_year: '2024-2025' },
-  { id: 'sec-4', course_id: 'course-4', name: 'B.Tech AIML - Section A', semester: 5, academic_year: '2024-2025' },
+  { id: 'sec-cse-3a', course_id: 'course-cse-15', name: 'B.Tech CSE - 3rd Sem Section A', semester: 3, academic_year: '2025-2026' },
+  { id: 'sec-cse-3b', course_id: 'course-cse-17', name: 'B.Tech CSE - 3rd Sem Section B', semester: 3, academic_year: '2025-2026' },
+  { id: 'sec-aiml-3a', course_id: 'course-aiml-19', name: 'B.Tech AIML - 3rd Sem Section A', semester: 3, academic_year: '2025-2026' },
+  { id: 'sec-aiml-3b', course_id: 'course-aiml-15', name: 'B.Tech AIML - 3rd Sem Section B', semester: 3, academic_year: '2025-2026' },
 ];
 
 export const INITIAL_ENROLLMENTS: Enrollment[] = [
-  // Enroll B.Tech CSE Students in sec-1 (CSE Core Track 1)
-  { id: 'enr-1', student_id: 'user-stu-1', section_id: 'sec-1', student_name: 'Mohammed Faizan', student_usn: '4YE21CS045' },
-  { id: 'enr-2', student_id: 'user-stu-2', section_id: 'sec-1', student_name: 'Ayesha Siddeeq', student_usn: '4YE21CS012' },
-  { id: 'enr-3', student_id: 'user-stu-3', section_id: 'sec-1', student_name: 'Prathik Shetty', student_usn: '4YE21CS062' },
-  { id: 'enr-4', student_id: 'user-stu-4', section_id: 'sec-1', student_name: 'Ananya Rao', student_usn: '4YE21CS008' },
-  { id: 'enr-5', student_id: 'user-stu-5', section_id: 'sec-1', student_name: 'Nihal Sheikh', student_usn: '4YE21CS054' },
+  // Enroll B.Tech CSE Students in 3rd Sem Section A (BPCC3001 DBMS)
+  { id: 'enr-1', student_id: 'user-stu-1', section_id: 'sec-cse-3a', student_name: 'Mohammed Faizan', student_usn: '4YE21CS045' },
+  { id: 'enr-2', student_id: 'user-stu-2', section_id: 'sec-cse-3a', student_name: 'Ayesha Siddeeq', student_usn: '4YE21CS012' },
+  { id: 'enr-3', student_id: 'user-stu-3', section_id: 'sec-cse-3a', student_name: 'Prathik Shetty', student_usn: '4YE21CS062' },
+  { id: 'enr-4', student_id: 'user-stu-4', section_id: 'sec-cse-3a', student_name: 'Ananya Rao', student_usn: '4YE21CS008' },
+  { id: 'enr-5', student_id: 'user-stu-5', section_id: 'sec-cse-3a', student_name: 'Nihal Sheikh', student_usn: '4YE21CS054' },
 
-  // Enroll B.Tech AIML Students in sec-3 (AIML Core Track 1)
-  { id: 'enr-6', student_id: 'user-stu-6', section_id: 'sec-3', student_name: 'Deeksha Kulal', student_usn: '4YE21AI028' },
-  { id: 'enr-7', student_id: 'user-stu-7', section_id: 'sec-3', student_name: 'Abdul Hadi', student_usn: '4YE21AI002' },
-  { id: 'enr-8', student_id: 'user-stu-8', section_id: 'sec-3', student_name: 'Sneha Kamath', student_usn: '4YE21AI075' },
-  { id: 'enr-9', student_id: 'user-stu-9', section_id: 'sec-3', student_name: 'Karthik Poojary', student_usn: '4YE21AI039' },
-  { id: 'enr-10', student_id: 'user-stu-10', section_id: 'sec-3', student_name: 'Fathima Zahra', student_usn: '4YE21AI031' },
+  // Enroll B.Tech CSE Students in 3rd Sem Section B (BPCC3003 Computer Networks)
+  { id: 'enr-6', student_id: 'user-stu-1', section_id: 'sec-cse-3b', student_name: 'Mohammed Faizan', student_usn: '4YE21CS045' },
+  { id: 'enr-7', student_id: 'user-stu-2', section_id: 'sec-cse-3b', student_name: 'Ayesha Siddeeq', student_usn: '4YE21CS012' },
+  { id: 'enr-8', student_id: 'user-stu-3', section_id: 'sec-cse-3b', student_name: 'Prathik Shetty', student_usn: '4YE21CS062' },
+  { id: 'enr-9', student_id: 'user-stu-4', section_id: 'sec-cse-3b', student_name: 'Ananya Rao', student_usn: '4YE21CS008' },
+  { id: 'enr-10', student_id: 'user-stu-5', section_id: 'sec-cse-3b', student_name: 'Nihal Sheikh', student_usn: '4YE21CS054' },
 
-  // Also enroll students in second semester tracks
-  { id: 'enr-11', student_id: 'user-stu-1', section_id: 'sec-2', student_name: 'Mohammed Faizan', student_usn: '4YE21CS045' },
-  { id: 'enr-12', student_id: 'user-stu-2', section_id: 'sec-2', student_name: 'Ayesha Siddeeq', student_usn: '4YE21CS012' },
-  { id: 'enr-13', student_id: 'user-stu-6', section_id: 'sec-4', student_name: 'Deeksha Kulal', student_usn: '4YE21AI028' },
-  { id: 'enr-14', student_id: 'user-stu-7', section_id: 'sec-4', student_name: 'Abdul Hadi', student_usn: '4YE21AI002' },
+  // Enroll B.Tech AIML Students in 3rd Sem Section A (BPCC3005-AI AI for Real World Applications)
+  { id: 'enr-11', student_id: 'user-stu-6', section_id: 'sec-aiml-3a', student_name: 'Deeksha Kulal', student_usn: '4YE21AI028' },
+  { id: 'enr-12', student_id: 'user-stu-7', section_id: 'sec-aiml-3a', student_name: 'Abdul Hadi', student_usn: '4YE21AI002' },
+  { id: 'enr-13', student_id: 'user-stu-8', section_id: 'sec-aiml-3a', student_name: 'Sneha Kamath', student_usn: '4YE21AI075' },
+  { id: 'enr-14', student_id: 'user-stu-9', section_id: 'sec-aiml-3a', student_name: 'Karthik Poojary', student_usn: '4YE21AI039' },
+  { id: 'enr-15', student_id: 'user-stu-10', section_id: 'sec-aiml-3a', student_name: 'Fathima Zahra', student_usn: '4YE21AI031' },
+
+  // Enroll B.Tech AIML Students in 3rd Sem Section B (BPCC3001-AI DBMS)
+  { id: 'enr-16', student_id: 'user-stu-6', section_id: 'sec-aiml-3b', student_name: 'Deeksha Kulal', student_usn: '4YE21AI028' },
+  { id: 'enr-17', student_id: 'user-stu-7', section_id: 'sec-aiml-3b', student_name: 'Abdul Hadi', student_usn: '4YE21AI002' },
+  { id: 'enr-18', student_id: 'user-stu-8', section_id: 'sec-aiml-3b', student_name: 'Sneha Kamath', student_usn: '4YE21AI075' },
 ];
 
 export const INITIAL_CALENDAR: AcademicCalendarItem[] = [
@@ -322,10 +290,10 @@ const getTodayStr = () => {
 export const INITIAL_CLASSES: ClassSession[] = [
   {
     id: 'class-1',
-    section_id: 'sec-1',
-    section_name: 'B.Tech CSE - Section A',
-    course_code: 'B.Tech CSE',
-    course_name: 'B.Tech CSE Core Track 1',
+    section_id: 'sec-cse-3a',
+    section_name: 'B.Tech CSE - 3rd Sem Section A',
+    course_code: 'BPCC3001',
+    course_name: 'Database Management Systems',
     faculty_id: 'user-fac-1',
     faculty_name: 'Dr. Prabhakara B. K',
     room: 'LH-302',
@@ -334,14 +302,14 @@ export const INITIAL_CLASSES: ClassSession[] = [
     end_time: '10:30',
     is_recurring: true,
     day_of_week: 1,
-    topic: 'Orientation & Core Curriculum Architecture',
+    topic: 'Relational Model, ER Diagrams & Normalization',
   },
   {
     id: 'class-2',
-    section_id: 'sec-1',
-    section_name: 'B.Tech CSE - Section A',
-    course_code: 'B.Tech CSE',
-    course_name: 'B.Tech CSE Core Track 2',
+    section_id: 'sec-cse-3b',
+    section_name: 'B.Tech CSE - 3rd Sem Section B',
+    course_code: 'BPCC3003',
+    course_name: 'Computer Networks',
     faculty_id: 'user-fac-1',
     faculty_name: 'Dr. Prabhakara B. K',
     room: 'LH-302',
@@ -350,14 +318,14 @@ export const INITIAL_CLASSES: ClassSession[] = [
     end_time: '12:15',
     is_recurring: true,
     day_of_week: 1,
-    topic: 'Applied Computer Science Workshop',
+    topic: 'TCP/IP Model, Flow Control & Congestion Routing',
   },
   {
     id: 'class-3',
-    section_id: 'sec-3',
-    section_name: 'B.Tech AIML - Section A',
-    course_code: 'B.Tech AIML',
-    course_name: 'B.Tech AIML Core Track 1',
+    section_id: 'sec-aiml-3a',
+    section_name: 'B.Tech AIML - 3rd Sem Section A',
+    course_code: 'BPCC3005-AI',
+    course_name: 'Artificial Intelligence for Real World Application',
     faculty_id: 'user-fac-2',
     faculty_name: 'Prof. Rohit Shenoy',
     room: 'AI-LAB-104',
@@ -366,7 +334,7 @@ export const INITIAL_CLASSES: ClassSession[] = [
     end_time: '16:00',
     is_recurring: true,
     day_of_week: 1,
-    topic: 'Artificial Intelligence Foundations & Python Data Ecosystem',
+    topic: 'Heuristic Search, A* Algorithm & Game Theory',
   },
 ];
 

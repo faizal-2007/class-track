@@ -53,11 +53,42 @@ class DataStore {
 
       this.profiles = getStored('profiles') || this.profiles;
       this.departments = getStored('departments') || this.departments;
-      this.courses = getStored('courses') || this.courses;
-      this.sections = getStored('sections') || this.sections;
-      this.enrollments = getStored('enrollments') || this.enrollments;
+
+      // Ensure updated curriculum roadmap is loaded if storage has legacy mock data
+      const storedCourses = getStored('courses');
+      if (storedCourses && storedCourses.length >= 10) {
+        this.courses = storedCourses;
+      } else {
+        this.courses = [...INITIAL_COURSES];
+        this.saveToStorage('courses', this.courses);
+      }
+
+      const storedSections = getStored('sections');
+      if (storedSections && storedSections.some((s: Section) => s.id === 'sec-cse-3a')) {
+        this.sections = storedSections;
+      } else {
+        this.sections = [...INITIAL_SECTIONS];
+        this.saveToStorage('sections', this.sections);
+      }
+
+      const storedEnrollments = getStored('enrollments');
+      if (storedEnrollments && storedEnrollments.some((e: Enrollment) => e.section_id === 'sec-cse-3a')) {
+        this.enrollments = storedEnrollments;
+      } else {
+        this.enrollments = [...INITIAL_ENROLLMENTS];
+        this.saveToStorage('enrollments', this.enrollments);
+      }
+
       this.calendar = getStored('calendar') || this.calendar;
-      this.classes = getStored('classes') || this.classes;
+
+      const storedClasses = getStored('classes');
+      if (storedClasses && storedClasses.some((c: ClassSession) => c.section_id === 'sec-cse-3a')) {
+        this.classes = storedClasses;
+      } else {
+        this.classes = [...INITIAL_CLASSES];
+        this.saveToStorage('classes', this.classes);
+      }
+
       this.sessions = getStored('sessions') || this.sessions;
       this.records = getStored('records') || this.records;
     } catch (e) {
@@ -187,7 +218,7 @@ class DataStore {
     });
   }
 
-  addCourse(code: string, name: string, department_id: string, credits: number, assigned_faculty_id?: string): Course {
+  addCourse(code: string, name: string, department_id: string, credits: number, assigned_faculty_id?: string, semester?: number): Course {
     let facultyName: string | undefined;
     if (assigned_faculty_id) {
       const fac = this.profiles.find(p => p.id === assigned_faculty_id);
@@ -198,6 +229,7 @@ class DataStore {
       code: code.toUpperCase(),
       name,
       department_id,
+      semester,
       credits,
       assigned_faculty_id,
       assigned_faculty_name: facultyName,
