@@ -116,13 +116,30 @@ export interface AttendanceSession {
   created_at: string;
 }
 
-export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
-export type VerificationMethod = 'qr_scan' | 'numeric_code' | 'manual_faculty';
+export type AttendanceStatus = 
+  | 'present' 
+  | 'late' 
+  | 'absent' 
+  | 'excused' 
+  | 'pending_od' 
+  | 'pending_medical' 
+  | 'rejected_od' 
+  | 'rejected_medical';
+
+export type VerificationMethod = 
+  | 'qr_scan' 
+  | 'numeric_code' 
+  | 'manual_faculty' 
+  | 'od_request' 
+  | 'medical_request';
 
 export interface AttendanceRecord {
   id: string;
   session_id: string;
   class_id?: string;
+  course_id?: string;
+  course_code?: string;
+  course_name?: string;
   student_id: string;
   student_name?: string;
   student_usn?: string;
@@ -131,12 +148,30 @@ export interface AttendanceRecord {
   ip_address?: string;
   user_agent?: string;
   marked_at: string;
+  // On Duty (OD) details
+  od_reason?: string;
+  od_event_name?: string;
+  od_approved_by?: string;
+  od_approved_at?: string;
+  // Medical Leave details
+  medical_reason?: string;
+  medical_certificate_url?: string;
+  medical_certificate_name?: string;
+  medical_approved_by?: string;
+  medical_approved_at?: string;
+  rejection_reason?: string;
 }
 
 export interface MarkAttendancePayload {
-  tokenOrCode: string;
+  tokenOrCode?: string;
   studentId: string;
   classId?: string;
+  requestType?: 'standard' | 'od' | 'medical';
+  odReason?: string;
+  odEventName?: string;
+  medicalReason?: string;
+  medicalCertificateUrl?: string;
+  medicalCertificateName?: string;
   deviceInfo?: string;
 }
 

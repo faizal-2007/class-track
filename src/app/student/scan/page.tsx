@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { db } from '@/lib/db';
+import { Course } from '@/types';
 import QRScanner from '@/components/QRScanner';
 import confetti from 'canvas-confetti';
 import { 
@@ -15,12 +17,23 @@ import {
   Smartphone,
   ShieldCheck,
   Sparkles,
-  UserCheck
+  QrCode,
+  Award,
+  FileText,
+  Upload,
+  Check,
+  X,
+  FileCheck
 } from 'lucide-react';
 
 function StudentScanContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
+
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<'qr' | 'od' | 'medical'>('qr');
+
+  // QR & Pin State
   const [manualCode, setManualCode] = useState('');
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
@@ -34,6 +47,35 @@ function StudentScanContent() {
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasAutoSubmitted, setHasAutoSubmitted] = useState(false);
+
+  // Student Courses
+  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
+
+  // OD Form State
+  const [odCourseId, setOdCourseId] = useState('');
+  const [odEventName, setOdEventName] = useState('');
+  const [odReason, setOdReason] = useState('');
+
+  // Medical Form State
+  const [medCourseId, setMedCourseId] = useState('');
+  const [medReason, setMedReason] = useState('');
+  const [medFile, setMedFile] = useState<{ name: string; url: string; size: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (user) {
+      const allCourses = db.getCourses();
+      const studentSem = user.semester;
+      const filtered = studentSem 
+        ? allCourses.filter(c => !c.semester || String(c.semester).includes(String(studentSem)))
+        : allCourses;
+      setAvailableCourses(filtered.length > 0 ? filtered : allCourses);
+      if (filtered.length > 0) {
+        setOdCourseId(filtered[0].id);
+        setMedCourseId(filtered[0].id);
+      }
+    }
+  }, [user]);
 
   const triggerCelebration = () => {
     try {
@@ -50,7 +92,6 @@ function StudentScanContent() {
 
   const submitAttendanceTokenOrCode = async (tokenOrCode: string) => {
     if (!user) {
-      // If student is not logged in yet, prompt them
       setStatusMessage({
         type: 'error',
         title: 'Sign In Required',
@@ -108,7 +149,160 @@ function StudentScanContent() {
     }
   };
 
-  // Auto-detect token or code in URL parameters (e.g. from mobile camera tap)
+  // Submit OD Request
+  const handleSubmitOD = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    if (!odEventName.trim() || !odReason.trim()) {
+      setStatusMessage({
+        type: 'error',
+        title: 'Incomplete OD Details',
+        description: 'Please provide both the Event Name and the Reason for On Duty.',
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setStatusMessage(null);
+
+    try {
+      const res = await fetch('/api/attendance/mark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestType: 'od',
+          studentId: user.id,
+          courseId: odCourseId,
+          odEventName: odEventName.trim(),
+          odReason: odReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        triggerCelebration();
+        setStatusMessage({
+          type: 'success',
+          title: 'On Duty (OD) Application Submitted!',
+          description: 'Your OD request has been submitted. It is now awaiting approval from your Subject Faculty or Program Manager.',
+          details: {
+            time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+            status: 'PENDING OD',
+            method: 'On Duty Application',
+          },
+        });
+        setOdEventName('');
+        setOdReason('');
+      } else {
+        setStatusMessage({
+          type: 'error',
+          title: 'OD Submission Failed',
+          description: data.error || 'Failed to submit OD application.',
+        });
+      }
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        title: 'Network Error',
+        description: 'Could not connect to attendance server. Please retry.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Medical Certificate Upload
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Certificate file size must be less than 10MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64Url = reader.result as string;
+      const sizeKb = Math.round(file.size / 1024) + ' KB';
+      setMedFile({
+        name: file.name,
+        url: base64Url,
+        size: sizeKb,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitMedical = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    if (!medFile) {
+      setStatusMessage({
+        type: 'error',
+        title: 'Missing Medical Certificate',
+        description: 'Please upload a medical certificate document (PDF, JPG, or PNG).',
+      });
+      return;
+    }
+    if (!medReason.trim()) {
+      setStatusMessage({
+        type: 'error',
+        title: 'Missing Reason',
+        description: 'Please describe your medical reason or illness.',
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setStatusMessage(null);
+
+    try {
+      const res = await fetch('/api/attendance/mark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestType: 'medical',
+          studentId: user.id,
+          courseId: medCourseId,
+          medicalReason: medReason.trim(),
+          medicalCertificateUrl: medFile.url,
+          medicalCertificateName: medFile.name,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        triggerCelebration();
+        setStatusMessage({
+          type: 'success',
+          title: 'Medical Certificate Submitted!',
+          description: 'Your medical certificate has been submitted for review. The Program Manager will review and approve your attendance exemption.',
+          details: {
+            time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+            status: 'PENDING MEDICAL',
+            method: 'Medical Certificate Upload',
+          },
+        });
+        setMedReason('');
+        setMedFile(null);
+      } else {
+        setStatusMessage({
+          type: 'error',
+          title: 'Submission Failed',
+          description: data.error || 'Failed to submit medical certificate.',
+        });
+      }
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        title: 'Network Error',
+        description: 'Could not connect to attendance server. Please retry.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Auto-detect token or code in URL parameters
   useEffect(() => {
     if (hasAutoSubmitted || !user) return;
 
@@ -141,26 +335,57 @@ function StudentScanContent() {
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Student Dashboard</span>
         </Link>
-        <span className="text-[11px] font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">
+        <span className="text-[11px] font-mono text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded-md">
           {user?.usn_faculty_id || 'Student Portal'}
         </span>
       </div>
 
       {/* Main card */}
       <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-6 sm:p-8 shadow-sm">
-        <div className="text-center mb-6">
-          <div className="inline-flex p-3 rounded-2xl bg-blue-50 text-[#1e3a8a] mb-2">
-            <Smartphone className="w-6 h-6" />
-          </div>
-          <h1 className="text-xl font-black text-gray-900 tracking-tight">
-            Mark Class Attendance
-          </h1>
-          <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-            Scan the live faculty QR code or enter the 6-digit session pin below.
-          </p>
+        
+        {/* Navigation Tabs */}
+        <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1.5 rounded-xl mb-6">
+          <button
+            onClick={() => { setActiveTab('qr'); setStatusMessage(null); }}
+            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              activeTab === 'qr'
+                ? 'bg-white text-[#1e3a8a] shadow-xs'
+                : 'text-gray-500 hover:text-gray-900'
+            }`}
+          >
+            <QrCode className="w-4 h-4" />
+            <span className="hidden sm:inline">QR Scan &amp; PIN</span>
+            <span className="sm:hidden">QR Scan</span>
+          </button>
+
+          <button
+            onClick={() => { setActiveTab('od'); setStatusMessage(null); }}
+            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              activeTab === 'od'
+                ? 'bg-white text-purple-700 shadow-xs'
+                : 'text-gray-500 hover:text-gray-900'
+            }`}
+          >
+            <Award className="w-4 h-4" />
+            <span className="hidden sm:inline">Apply On Duty (OD)</span>
+            <span className="sm:hidden">On Duty</span>
+          </button>
+
+          <button
+            onClick={() => { setActiveTab('medical'); setStatusMessage(null); }}
+            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              activeTab === 'medical'
+                ? 'bg-white text-emerald-700 shadow-xs'
+                : 'text-gray-500 hover:text-gray-900'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span className="hidden sm:inline">Medical Certificate</span>
+            <span className="sm:hidden">Medical</span>
+          </button>
         </div>
 
-        {/* Success or Error Alert */}
+        {/* Status Message Alert */}
         {statusMessage && (
           <div className={`p-4 rounded-xl mb-6 border transition-all ${
             statusMessage.type === 'success' 
@@ -197,69 +422,290 @@ function StudentScanContent() {
           </div>
         )}
 
-        {/* 1. Camera & Photo QR Scanner */}
-        <div className="mb-6">
-          <QRScanner
-            onScanSuccess={(decodedText) => {
-              void submitAttendanceTokenOrCode(decodedText);
-            }}
-          />
-        </div>
+        {/* TAB 1: QR & Pin */}
+        {activeTab === 'qr' && (
+          <div className="space-y-6">
+            <div className="text-center">
+              <div className="inline-flex p-3 rounded-2xl bg-blue-50 text-[#1e3a8a] mb-2">
+                <Smartphone className="w-6 h-6" />
+              </div>
+              <h1 className="text-xl font-black text-gray-900 tracking-tight">
+                Scan Class QR Code
+              </h1>
+              <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                Point your camera at the faculty&apos;s live projector screen or enter the 6-digit session pin.
+              </p>
+            </div>
 
-        {/* Divider */}
-        <div className="relative flex py-2 items-center my-4">
-          <div className="grow border-t border-gray-200"></div>
-          <span className="shrink mx-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-            OR Fallback Pin
-          </span>
-          <div className="grow border-t border-gray-200"></div>
-        </div>
+            {/* 1. Camera & Photo QR Scanner */}
+            <QRScanner
+              onScanSuccess={(decodedText) => {
+                void submitAttendanceTokenOrCode(decodedText);
+              }}
+            />
 
-        {/* 2. Fallback 6-digit code entry */}
-        <form onSubmit={handleManualSubmit} className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Enter 6-Digit Faculty Session Pin
-            </label>
-            <div className="relative">
+            {/* Divider */}
+            <div className="relative flex py-2 items-center my-4">
+              <div className="grow border-t border-gray-200"></div>
+              <span className="shrink mx-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                OR Enter 6-Digit PIN
+              </span>
+              <div className="grow border-t border-gray-200"></div>
+            </div>
+
+            {/* 2. Fallback 6-digit code entry */}
+            <form onSubmit={handleManualSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Enter Faculty Session PIN
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={manualCode}
+                    onChange={(e) => setManualCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="e.g. 849201"
+                    className="w-full text-center tracking-widest font-mono text-2xl font-black py-2.5 px-4 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
+                  />
+                  <KeyRound className="absolute right-3 top-3.5 w-5 h-5 text-gray-400 pointer-events-none" />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={manualCode.length !== 6 || isSubmitting}
+                className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
+                  manualCode.length === 6 && !isSubmitting
+                    ? 'bg-[#1e3a8a] text-white hover:bg-blue-900 shadow-md'
+                    : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                {isSubmitting ? (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Submit 6-Digit PIN</span>
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB 2: On Duty (OD) Request */}
+        {activeTab === 'od' && (
+          <form onSubmit={handleSubmitOD} className="space-y-4">
+            <div className="text-center mb-2">
+              <div className="inline-flex p-3 rounded-2xl bg-purple-50 text-purple-700 mb-2">
+                <Award className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-black text-gray-900 tracking-tight">
+                Apply for On Duty (OD) Leave
+              </h2>
+              <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                Official attendance credit for participating in university events, hackathons, sports, or academic duties.
+              </p>
+            </div>
+
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 text-xs text-purple-900 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-purple-700" />
+                Dual Approval Workflow:
+              </p>
+              <p className="text-[11px] text-purple-800">
+                Your OD application is reviewed by your Subject Faculty or the Program Manager. Upon approval, attendance is marked as <strong>Excused (Attended)</strong>.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Select Subject / Course *
+              </label>
+              <select
+                value={odCourseId}
+                onChange={(e) => setOdCourseId(e.target.value)}
+                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                required
+              >
+                {availableCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name} (Sem {c.semester || 1})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Event / Competition Name *
+              </label>
               <input
                 type="text"
-                maxLength={6}
-                value={manualCode}
-                onChange={(e) => setManualCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="e.g. 849201"
-                className="w-full text-center tracking-widest font-mono text-2xl font-black py-2.5 px-4 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
+                value={odEventName}
+                onChange={(e) => setOdEventName(e.target.value)}
+                placeholder="e.g. Smart India Hackathon / VTU Athletic Meet"
+                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                required
               />
-              <KeyRound className="absolute right-3 top-3.5 w-5 h-5 text-gray-400 pointer-events-none" />
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={manualCode.length !== 6 || isSubmitting}
-            className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
-              manualCode.length === 6 && !isSubmitting
-                ? 'bg-[#1e3a8a] text-white hover:bg-blue-900 shadow-md'
-                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-            }`}
-          >
-            {isSubmitting ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <>
-                <ShieldCheck className="w-4 h-4" />
-                <span>Verify Pin &amp; Mark Present</span>
-              </>
-            )}
-          </button>
-        </form>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Reason / Detailed Description *
+              </label>
+              <textarea
+                rows={3}
+                value={odReason}
+                onChange={(e) => setOdReason(e.target.value)}
+                placeholder="Specify your role, duty details, or letter reference..."
+                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                required
+              />
+            </div>
 
-        {/* Security Notice */}
-        <div className="mt-6 pt-4 border-t border-gray-100 text-center text-[10px] text-gray-400 leading-normal">
-          <p>
-            Attendance is cryptographically timestamped and verified with class enrollment records.
-          </p>
-        </div>
+            <button
+              type="submit"
+              disabled={isSubmitting || !odEventName.trim() || !odReason.trim()}
+              className="w-full py-3 rounded-xl bg-purple-700 text-white font-extrabold text-xs hover:bg-purple-800 transition-colors shadow-md flex items-center justify-center gap-2 disabled:bg-gray-200 disabled:text-gray-400"
+            >
+              {isSubmitting ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <Award className="w-4 h-4" />
+                  <span>Submit OD Request</span>
+                </>
+              )}
+            </button>
+          </form>
+        )}
+
+        {/* TAB 3: Medical Certificate Upload */}
+        {activeTab === 'medical' && (
+          <form onSubmit={handleSubmitMedical} className="space-y-4">
+            <div className="text-center mb-2">
+              <div className="inline-flex p-3 rounded-2xl bg-emerald-50 text-emerald-700 mb-2">
+                <FileText className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-black text-gray-900 tracking-tight">
+                Submit Medical Certificate
+              </h2>
+              <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                Upload your registered doctor&apos;s medical certificate for sick leave attendance condonation.
+              </p>
+            </div>
+
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                Program Manager Approval Required:
+              </p>
+              <p className="text-[11px] text-emerald-800">
+                Uploaded medical certificates are sent directly to the <strong>Program Manager</strong> for verification. Approved absences are credited towards your minimum attendance requirement.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Select Subject / Course *
+              </label>
+              <select
+                value={medCourseId}
+                onChange={(e) => setMedCourseId(e.target.value)}
+                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                required
+              >
+                {availableCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Medical Reason / Illness Description *
+              </label>
+              <textarea
+                rows={2}
+                value={medReason}
+                onChange={(e) => setMedReason(e.target.value)}
+                placeholder="e.g. Acute viral fever with prescribed medical rest..."
+                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Upload Doctor&apos;s Certificate (PDF / JPG / PNG) *
+              </label>
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept=".pdf,.png,.jpg,.jpeg"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+
+              {!medFile ? (
+                <div 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-gray-300 hover:border-emerald-500 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-gray-50/50 hover:bg-emerald-50/30"
+                >
+                  <Upload className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+                  <p className="text-xs font-bold text-gray-800">
+                    Click to select or drag &amp; drop certificate
+                  </p>
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Supports PDF, PNG, JPG (Max 10MB)
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <FileCheck className="w-6 h-6 text-emerald-700 shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-emerald-950 truncate max-w-[200px] sm:max-w-[280px]">
+                        {medFile.name}
+                      </p>
+                      <p className="text-[10px] text-emerald-700 font-mono">
+                        {medFile.size} • Ready for submission
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMedFile(null)}
+                    className="p-1 rounded-md text-emerald-700 hover:bg-emerald-100"
+                    title="Remove file"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting || !medFile || !medReason.trim()}
+              className="w-full py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-xs hover:bg-emerald-700 transition-colors shadow-md flex items-center justify-center gap-2 disabled:bg-gray-200 disabled:text-gray-400"
+            >
+              {isSubmitting ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <FileText className="w-4 h-4" />
+                  <span>Submit Medical Certificate</span>
+                </>
+              )}
+            </button>
+          </form>
+        )}
+
       </div>
     </div>
   );
@@ -267,7 +713,7 @@ function StudentScanContent() {
 
 export default function StudentScanPage() {
   return (
-    <Suspense fallback={<div className="max-w-xl mx-auto p-8 text-center text-xs text-gray-500">Loading attendance scanner...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs text-gray-500">Loading student attendance portal...</div>}>
       <StudentScanContent />
     </Suspense>
   );

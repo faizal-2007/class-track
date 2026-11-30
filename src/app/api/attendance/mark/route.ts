@@ -10,9 +10,74 @@ export async function POST(request: Request) {
     const userAgent = request.headers.get('user-agent') || 'Browser';
 
     const body = await request.json();
-    const { tokenOrCode, studentId } = body;
+    const { 
+      tokenOrCode, 
+      studentId,
+      requestType,
+      odReason,
+      odEventName,
+      medicalReason,
+      medicalCertificateUrl,
+      medicalCertificateName,
+      classId,
+      courseId
+    } = body;
 
-    if (!tokenOrCode || !studentId) {
+    if (!studentId) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Student identification is required.' 
+      }, { status: 400 });
+    }
+
+    // Handle OD (On Duty) application
+    if (requestType === 'od') {
+      if (!odReason && !odEventName) {
+        return NextResponse.json({
+          success: false,
+          error: 'Please specify the event name and reason for On Duty request.',
+        }, { status: 400 });
+      }
+
+      const res = db.requestODAttendance({
+        studentId,
+        classId,
+        courseId,
+        reason: odReason || 'Official Academic Duty',
+        eventName: odEventName || 'Institutional Event',
+      });
+      return NextResponse.json({
+        success: true,
+        message: res.message,
+        record: res.record,
+      });
+    }
+
+    // Handle Medical Leave Certificate submission
+    if (requestType === 'medical') {
+      if (!medicalCertificateUrl) {
+        return NextResponse.json({
+          success: false,
+          error: 'Please upload a medical certificate document.',
+        }, { status: 400 });
+      }
+
+      const res = db.requestMedicalAttendance({
+        studentId,
+        classId,
+        courseId,
+        reason: medicalReason || 'Medical consultation / Illness',
+        certificateUrl: medicalCertificateUrl,
+        certificateName: medicalCertificateName,
+      });
+      return NextResponse.json({
+        success: true,
+        message: res.message,
+        record: res.record,
+      });
+    }
+
+    if (!tokenOrCode) {
       return NextResponse.json({ 
         success: false, 
         error: 'Missing required parameters (token/code and student ID).' 

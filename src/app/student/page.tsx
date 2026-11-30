@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
-import { AttendanceStats, ClassSession } from '@/types';
+import { AttendanceStats, ClassSession, AttendanceRecord, ProgramDocument } from '@/types';
 import LowAttendanceAlert from '@/components/LowAttendanceAlert';
 import { 
   QrCode, 
@@ -16,28 +16,53 @@ import {
   ArrowRight,
   TrendingUp,
   MapPin,
-  FileText
+  FileText,
+  Award,
+  FileCheck,
+  ShieldCheck,
+  ExternalLink,
+  Info
 } from 'lucide-react';
-import { ProgramDocument } from '@/types';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState<AttendanceStats | null>(null);
   const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [studentRequests, setStudentRequests] = useState<AttendanceRecord[]>([]);
   const [dateDisplay, setDateDisplay] = useState('Today');
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
   const [isCurriculumActive, setIsCurriculumActive] = useState(true);
 
-  useEffect(() => {
-    setDateDisplay(new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
-    setIsCurriculumActive(db.isCurriculumActive());
-    setProgramDocs(db.getProgramDocuments());
+  const loadStudentData = () => {
     if (user && user.role === 'student') {
+      setDateDisplay(new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
+      setIsCurriculumActive(db.isCurriculumActive());
+      setProgramDocs(db.getProgramDocuments());
+
       const studentStats = db.getStudentStats(user.id);
       setStats(studentStats);
+
       const studentClasses = db.getClasses(undefined, user.id);
       setClasses(studentClasses);
+
+      // Fetch student's OD and medical requests
+      const allRecords = db.getRecordsForStudent(user.id);
+      const leaveRequests = allRecords.filter(r => 
+        r.verification_method === 'od_request' || 
+        r.verification_method === 'medical_request' ||
+        r.status === 'pending_od' ||
+        r.status === 'pending_medical' ||
+        r.status === 'rejected_od' ||
+        r.status === 'rejected_medical'
+      );
+      setStudentRequests(leaveRequests);
     }
+  };
+
+  useEffect(() => {
+    loadStudentData();
+    const interval = setInterval(loadStudentData, 4000);
+    return () => clearInterval(interval);
   }, [user]);
 
   if (!user || !stats) {
@@ -46,19 +71,27 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome banner & Fast QR Scan Button */}
-      <div className="bg-gradient-to-r from-[#1e3a8a] to-[#2b6ca3] text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      {/* Welcome banner & Fast Actions */}
+      <div className="bg-gradient-to-r from-[#1e3a8a] via-[#1e40af] to-[#0d9488] text-white rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div>
           <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded bg-[#92d40e] text-black">
-            Student Portal
+            Student Attendance Portal
           </span>
           <h1 className="text-2xl sm:text-3xl font-black mt-2 tracking-tight">
             Welcome, {user.full_name}
           </h1>
-          <p className="text-xs text-blue-100 mt-1 flex items-center gap-2">
+          <p className="text-xs text-blue-100 mt-1 flex flex-wrap items-center gap-2">
             <span>USN: <strong className="font-mono">{user.usn_faculty_id}</strong></span>
             <span>•</span>
             <span>Department: <strong>{user.department_name || 'CSE'}</strong></span>
+            <span>•</span>
+            <span>Semester: <strong>{user.semester || 1}</strong></span>
+            {user.section_name && (
+              <>
+                <span>•</span>
+                <span>Section: <strong>{user.section_name}</strong></span>
+              </>
+            )}
           </p>
         </div>
 
@@ -68,24 +101,72 @@ export default function StudentDashboard() {
               href={programDocs[0].file_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-colors border border-white/20 shadow-xs"
+              className="shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition-colors border border-white/20 shadow-xs"
             >
               <FileText className="w-4 h-4 text-[#92d40e]" />
-              <span>Program Structure (PDF)</span>
+              <span>Program Structure</span>
             </a>
           )}
           <Link
             href="/student/scan"
-            className="shrink-0 flex items-center gap-3 px-6 py-3.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-sm hover:bg-[#85c20c] hover:scale-102 transition-all shadow-md"
+            className="shrink-0 flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs sm:text-sm hover:bg-[#85c20c] hover:scale-102 transition-all shadow-md"
           >
-            <QrCode className="w-5 h-5" />
-            <span>Scan Attendance QR</span>
+            <QrCode className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span>Scan QR / PIN</span>
           </Link>
         </div>
       </div>
 
       {/* Mandatory <75% University Warning */}
       <LowAttendanceAlert percentage={stats.percentage} threshold={75} />
+
+      {/* Quick Action Navigation Buttons */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Link
+          href="/student/scan"
+          className="bg-white p-4 rounded-xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs flex items-center gap-3 group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e3a8a] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+            <QrCode className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="text-xs font-bold text-gray-900 group-hover:text-[#1e3a8a]">
+              Scan Attendance QR
+            </h4>
+            <p className="text-[11px] text-gray-500">Scan live code or enter 6-digit PIN</p>
+          </div>
+        </Link>
+
+        <Link
+          href="/student/scan"
+          className="bg-white p-4 rounded-xl border border-[var(--border-grey)] hover:border-purple-600 transition-all shadow-xs flex items-center gap-3 group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+            <Award className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="text-xs font-bold text-gray-900 group-hover:text-purple-700">
+              Apply for On Duty (OD)
+            </h4>
+            <p className="text-[11px] text-gray-500">Hackathons, sports &amp; university duties</p>
+          </div>
+        </Link>
+
+        <Link
+          href="/student/scan"
+          className="bg-white p-4 rounded-xl border border-[var(--border-grey)] hover:border-emerald-600 transition-all shadow-xs flex items-center gap-3 group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="text-xs font-bold text-gray-900 group-hover:text-emerald-700">
+              Upload Medical Certificate
+            </h4>
+            <p className="text-[11px] text-gray-500">Submit certificate for PM approval</p>
+          </div>
+        </Link>
+      </div>
 
       {/* Top Level Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -149,49 +230,54 @@ export default function StudentDashboard() {
       </div>
 
       {/* Two Column Layout: Subject-wise Breakdown & Today's Schedule */}
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid lg:grid-cols-12 gap-6">
         
-        {/* Subject-wise breakdown */}
-        <div className="bg-white rounded-xl border border-[var(--border-grey)] p-6 shadow-xs">
-          <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-100">
-            <h2 className="text-sm font-extrabold text-[#1e3a8a] uppercase tracking-wider flex items-center gap-2">
-              <BookOpen className="w-4 h-4" />
-              Subject-wise Attendance
-            </h2>
+        {/* Subject-wise breakdown (7 cols) */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[var(--border-grey)] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#1e3a8a] uppercase tracking-wider flex items-center gap-2">
+                <BookOpen className="w-4 h-4" />
+                Subject-wise Attendance Breakdown
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Detailed attendance percentage for all courses in Semester {user.semester || 1}.
+              </p>
+            </div>
             <Link href="/student/history" className="text-xs font-bold text-[#1e3a8a] hover:underline flex items-center gap-1">
               <span>View Logs</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {stats.courseBreakdown.map((item) => (
-              <div key={item.courseId} className="p-3.5 rounded-lg border border-gray-100 bg-gray-50/50">
-                <div className="flex items-start justify-between">
+              <div key={item.courseId} className="p-4 rounded-xl border border-gray-100 bg-gray-50/40 hover:bg-white transition-colors">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-blue-100 text-[#1e3a8a]">
+                    <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-blue-100 text-[#1e3a8a]">
                       {item.courseCode}
                     </span>
                     <h3 className="text-xs font-bold text-gray-900 mt-1">{item.courseName}</h3>
                   </div>
                   <div className="text-right">
-                    <span className={`text-sm font-black ${item.percentage >= 75 ? 'text-[#1e3a8a]' : 'text-red-600'}`}>
+                    <span className={`text-base font-black ${item.percentage >= 75 ? 'text-[#1e3a8a]' : 'text-red-600'}`}>
                       {item.percentage}%
                     </span>
                     <p className="text-[10px] text-gray-500">{item.attended}/{item.total} classes</p>
                   </div>
                 </div>
 
-                <div className="mt-2 w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                <div className="mt-2.5 w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${item.percentage >= 75 ? 'bg-[#92d40e]' : 'bg-red-500'}`}
+                    className={`h-full rounded-full transition-all duration-500 ${item.percentage >= 75 ? 'bg-[#92d40e]' : 'bg-red-500'}`}
                     style={{ width: `${Math.min(100, item.percentage)}%` }}
                   />
                 </div>
 
                 {item.isLow && (
-                  <p className="text-[10px] text-red-600 font-medium mt-1.5 flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> Needs immediate attendance to clear shortage.
+                  <p className="text-[10px] text-red-600 font-semibold mt-2 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> Minimum 75% required to sit for semester examinations.
                   </p>
                 )}
               </div>
@@ -199,47 +285,131 @@ export default function StudentDashboard() {
           </div>
         </div>
 
-        {/* Today's Timetable */}
-        <div className="bg-white rounded-xl border border-[var(--border-grey)] p-6 shadow-xs">
-          <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-100">
-            <h2 className="text-sm font-extrabold text-[#1e3a8a] uppercase tracking-wider flex items-center gap-2">
-              <Clock className="w-4 h-4" />
-              Today&apos;s Classes
-            </h2>
-            <span className="text-xs font-semibold text-gray-500">
-              {dateDisplay}
-            </span>
-          </div>
+        {/* Right column: Leave / OD Tracker & Today's Schedule (5 cols) */}
+        <div className="lg:col-span-5 space-y-6">
+          
+          {/* My OD & Medical Requests Tracker */}
+          <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <h2 className="text-sm font-extrabold text-[#1e3a8a] uppercase tracking-wider flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-purple-700" />
+                Leave &amp; OD Requests
+              </h2>
+              <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
+                {studentRequests.length} Total
+              </span>
+            </div>
 
-          <div className="space-y-3">
-            {classes.length === 0 ? (
-              <p className="text-xs text-gray-500 py-6 text-center">No scheduled lectures for today.</p>
+            {studentRequests.length === 0 ? (
+              <div className="p-6 text-center text-xs text-gray-500">
+                <Info className="w-6 h-6 text-gray-400 mx-auto mb-1.5" />
+                <p>No On Duty or Medical leave requests submitted yet.</p>
+                <Link href="/student/scan" className="text-xs font-bold text-[#1e3a8a] hover:underline mt-1 inline-block">
+                  Apply for OD or Medical &rarr;
+                </Link>
+              </div>
             ) : (
-              classes.map((cls) => (
-                <div key={cls.id} className="p-3.5 rounded-lg border border-gray-100 bg-white hover:border-[#1e3a8a]/40 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold font-mono text-[#1e3a8a]">
-                        {cls.course_code}
-                      </span>
-                      <h4 className="text-xs font-bold text-gray-900">{cls.course_name}</h4>
-                    </div>
-                    <span className="text-xs font-mono font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">
-                      {cls.start_time} - {cls.end_time}
-                    </span>
-                  </div>
+              <div className="space-y-2.5 max-h-[300px] overflow-y-auto">
+                {studentRequests.map((req) => {
+                  const isOD = req.verification_method === 'od_request' || req.status === 'pending_od' || req.status === 'rejected_od';
+                  const isPending = req.status === 'pending_od' || req.status === 'pending_medical';
+                  const isApproved = req.status === 'excused';
 
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-gray-500 pt-2 border-t border-gray-100">
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                      {cls.room}
-                    </span>
-                    <span>Faculty: <strong>{cls.faculty_name}</strong></span>
-                  </div>
-                </div>
-              ))
+                  return (
+                    <div key={req.id} className="p-3 rounded-xl border border-gray-100 bg-gray-50/50 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                          isOD ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {isOD ? 'On Duty (OD)' : 'Medical Certificate'}
+                        </span>
+
+                        <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                          isApproved 
+                            ? 'bg-emerald-100 text-emerald-800' 
+                            : isPending 
+                            ? 'bg-amber-100 text-amber-800' 
+                            : 'bg-red-100 text-red-800'
+                        }`}>
+                          {isApproved ? 'Approved (Excused)' : isPending ? 'Pending Review' : 'Rejected'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-bold text-gray-900">
+                        {req.course_code ? `${req.course_code} - ${req.course_name}` : 'Academic Session'}
+                      </p>
+
+                      <p className="text-[11px] text-gray-600">
+                        {isOD ? `Event: ${req.od_event_name || req.od_reason}` : `Reason: ${req.medical_reason}`}
+                      </p>
+
+                      {req.rejection_reason && (
+                        <p className="text-[10px] text-red-600 bg-red-50 p-1.5 rounded">
+                          Remarks: {req.rejection_reason}
+                        </p>
+                      )}
+
+                      {req.medical_certificate_url && (
+                        <a
+                          href={req.medical_certificate_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] font-bold text-emerald-700 hover:underline flex items-center gap-1 pt-0.5"
+                        >
+                          <FileCheck className="w-3 h-3" />
+                          <span>View Uploaded Certificate</span>
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
+
+          {/* Today's Timetable */}
+          <div className="bg-white rounded-2xl border border-[var(--border-grey)] p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <h2 className="text-sm font-extrabold text-[#1e3a8a] uppercase tracking-wider flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Today&apos;s Lectures
+              </h2>
+              <span className="text-xs font-semibold text-gray-500">
+                {dateDisplay}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {classes.length === 0 ? (
+                <p className="text-xs text-gray-500 py-4 text-center">No scheduled lectures for today.</p>
+              ) : (
+                classes.map((cls) => (
+                  <div key={cls.id} className="p-3 rounded-xl border border-gray-100 bg-gray-50/30 hover:border-[#1e3a8a]/40 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold font-mono text-[#1e3a8a]">
+                          {cls.course_code}
+                        </span>
+                        <h4 className="text-xs font-bold text-gray-900">{cls.course_name}</h4>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">
+                        {cls.start_time} - {cls.end_time}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between text-[11px] text-gray-500 pt-1.5 border-t border-gray-100">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-gray-400" />
+                        {cls.room}
+                      </span>
+                      <span>Faculty: <strong>{cls.faculty_name}</strong></span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
         </div>
 
       </div>

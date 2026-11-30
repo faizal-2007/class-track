@@ -17,7 +17,8 @@ import {
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [loginRoleMode, setLoginRoleMode] = useState<'student' | 'faculty'>('faculty');
+  const [emailOrUsn, setEmailOrUsn] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -32,7 +33,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const result = await login(email, password);
+      const result = await login(emailOrUsn, password);
       if (!result.success) {
         setError(result.error || 'Authentication failed. Please verify your credentials.');
         setIsLoading(false);
@@ -41,6 +42,13 @@ export default function LoginPage() {
       setError('An unexpected error occurred during login. Please try again.');
       setIsLoading(false);
     }
+  };
+
+  const setQuickCredentials = (identifier: string, pass: string, mode: 'student' | 'faculty') => {
+    setLoginRoleMode(mode);
+    setEmailOrUsn(identifier);
+    setPassword(pass);
+    setError('');
   };
 
   return (
@@ -74,30 +82,67 @@ export default function LoginPage() {
 
         {/* Right column: Real Institutional Authentication Form */}
         <div className="flex flex-col justify-center">
-          <div className="mb-5">
+          <div className="mb-4">
             <h2 className="text-xl font-bold text-gray-900 tracking-tight">Institutional Sign In</h2>
             <p className="text-xs text-gray-500 mt-1">
-              Sign in with your verified Yenepoya institutional credentials.
+              Select your academic portal role to sign in to Yenepoya Class Track.
             </p>
           </div>
 
+          {/* Role Mode Tabs: Faculty/Staff vs Student */}
+          <div className="flex items-center p-1 bg-gray-100 rounded-xl mb-4 border border-gray-200">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRoleMode('faculty');
+                setError('');
+              }}
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center ${
+                loginRoleMode === 'faculty'
+                  ? 'bg-white text-[#1e3a8a] shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              Faculty &amp; Staff Login
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRoleMode('student');
+                setError('');
+              }}
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center ${
+                loginRoleMode === 'student'
+                  ? 'bg-[#1e3a8a] text-white shadow-xs'
+                  : 'text-gray-500 hover:text-gray-900'
+              }`}
+            >
+              Student Login (USN / Email)
+            </button>
+          </div>
+
           <form onSubmit={handleLogin} className="space-y-4">
-            {/* Email Field */}
+            {/* Identifier Field (Email or USN) */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Institutional Email ID (@yenepoya.edu.in)
+                {loginRoleMode === 'student' ? 'University Seat No. (USN) or Student Email' : 'Institutional Email ID (@yenepoya.edu.in)'}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@yenepoya.edu.in"
+                  value={emailOrUsn}
+                  onChange={(e) => setEmailOrUsn(e.target.value)}
+                  placeholder={loginRoleMode === 'student' ? 'e.g. 4YE21CS099 or student.cse@yenepoya.edu.in' : 'name@yenepoya.edu.in'}
                   className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
               </div>
+              {loginRoleMode === 'student' && (
+                <p className="text-[10px] text-gray-400 mt-1">
+                  Students can sign in directly using their USN (e.g. <code>4YE21CS099</code>).
+                </p>
+              )}
             </div>
 
             {/* Password Field */}
@@ -121,7 +166,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your account password"
+                  placeholder={loginRoleMode === 'student' ? 'Enter password (default: your USN or Yenepoya@2025)' : 'Enter your account password'}
                   className="w-full pl-9 pr-10 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
                 <button
@@ -164,7 +209,7 @@ export default function LoginPage() {
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
               ) : (
                 <>
-                  <span>Authenticate &amp; Sign In</span>
+                  <span>Authenticate &amp; Sign In ({loginRoleMode === 'student' ? 'Student' : 'Faculty / Staff'})</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -188,12 +233,23 @@ export default function LoginPage() {
             {showSetupHint && (
               <div className="mt-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-[11px] text-gray-600 space-y-2">
                 <p className="font-semibold text-[#1e3a8a]">Registered Institutional Accounts (@yenepoya.edu.in):</p>
-                <div className="space-y-1 font-mono text-[10px]">
-                  <div>• <strong>Teaching Faculty (Prof. Mohammed Faizal)</strong>: <code className="text-blue-900">faculty.cse@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Faculty@cse2025</code></div>
-                  <div>• <strong>Student (Mohammed Faizal)</strong>: <code className="text-blue-900">student.cse@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Student@2025</code></div>
-                  <div>• <strong>Dean (Dr. R. G. D&apos;Souza)</strong>: <code className="text-blue-900">deanengg@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Dean@yset2025</code></div>
-                  <div>• <strong>HOD - CSE (Dr. Prabhakara B. K)</strong>: <code className="text-blue-900">hodengg@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">HOD@cse2025</code></div>
-                  <div>• <strong>Program Manager (Mr. Yashwin V Shettighar)</strong>: <code className="text-blue-900">yashwinvshettighar@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Proxima@pm2025</code></div>
+                <div className="space-y-1.5 font-mono text-[10px]">
+                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
+                    <div>• <strong>Teaching Faculty</strong>: <code className="text-blue-900">faculty.cse@yenepoya.edu.in</code></div>
+                    <button type="button" onClick={() => setQuickCredentials('faculty.cse@yenepoya.edu.in', 'Faculty@cse2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
+                  </div>
+                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
+                    <div>• <strong>Student (USN Login)</strong>: <code className="text-blue-900">4YE21CS099</code> / <code className="text-blue-900">student.cse@yenepoya.edu.in</code></div>
+                    <button type="button" onClick={() => setQuickCredentials('4YE21CS099', '4YE21CS099', 'student')} className="px-2 py-0.5 rounded bg-[#92d40e]/20 text-[#3b5e00] font-bold text-[9px] hover:bg-[#92d40e]/40">Quick Fill</button>
+                  </div>
+                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
+                    <div>• <strong>Program Manager</strong>: <code className="text-blue-900">yashwinvshettighar@yenepoya.edu.in</code></div>
+                    <button type="button" onClick={() => setQuickCredentials('yashwinvshettighar@yenepoya.edu.in', 'Proxima@pm2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
+                  </div>
+                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
+                    <div>• <strong>Executive Dean</strong>: <code className="text-blue-900">deanengg@yenepoya.edu.in</code></div>
+                    <button type="button" onClick={() => setQuickCredentials('deanengg@yenepoya.edu.in', 'Dean@yset2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
+                  </div>
                 </div>
                 <p className="text-[10px] text-gray-500 italic pt-1">
                   Use Teaching Faculty to start an attendance session and QR display, and Student to scan and mark attendance.

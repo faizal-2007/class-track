@@ -226,7 +226,42 @@ class DataStore {
         }
 
         if (Array.isArray(d.records)) {
-          this.records = d.records;
+          const existingMap = new Map(this.records.map(r => [r.id, r]));
+          this.records = d.records.map((r: any) => {
+            const existing = existingMap.get(r.id);
+            let meta: any = {};
+            if (r.user_agent && r.user_agent.startsWith('meta:')) {
+              try { meta = JSON.parse(r.user_agent.replace('meta:', '')); } catch {}
+            }
+            const student = this.profiles.find(p => p.id === r.student_id);
+            const session = this.sessions.find(s => s.id === r.session_id);
+            const cls = session ? this.classes.find(c => c.id === session.class_id) : undefined;
+
+            return {
+              ...r,
+              student_name: r.student_name || existing?.student_name || student?.full_name,
+              student_usn: r.student_usn || existing?.student_usn || student?.usn_faculty_id,
+              status: meta.real_status || existing?.status || r.status,
+              od_reason: meta.od_reason || existing?.od_reason,
+              od_event_name: meta.od_event_name || existing?.od_event_name,
+              od_approved_by: meta.od_approved_by || existing?.od_approved_by,
+              od_approved_at: meta.od_approved_at || existing?.od_approved_at,
+              medical_reason: meta.medical_reason || existing?.medical_reason,
+              medical_certificate_url: meta.medical_certificate_url || existing?.medical_certificate_url,
+              medical_certificate_name: meta.medical_certificate_name || existing?.medical_certificate_name,
+              medical_approved_by: meta.medical_approved_by || existing?.medical_approved_by,
+              medical_approved_at: meta.medical_approved_at || existing?.medical_approved_at,
+              rejection_reason: meta.rejection_reason || existing?.rejection_reason,
+              course_code: meta.course_code || existing?.course_code || cls?.course_code,
+              course_name: meta.course_name || existing?.course_name || cls?.course_name,
+            };
+          });
+          // Also retain any local pending records
+          for (const localR of Array.from(existingMap.values())) {
+            if (!this.records.some(r => r.id === localR.id)) {
+              this.records.unshift(localR);
+            }
+          }
           this.saveToStorage('records', this.records);
         }
 
@@ -1212,6 +1247,275 @@ class DataStore {
     }
   }
 
+  getAssignedCoursesForFaculty(facultyId: string): Course[] {
+    return this.courses.filter(c => c.assigned_faculty_id === facultyId);
+  }
+
+  ensureClassForCourse(courseId: string, facultyId: string): ClassSession {
+    const course = this.courses.find(c => c.id === courseId);
+    let section = this.sections.find(s => s.course_id === courseId);
+    if (!section) {
+      section = this.addSection(courseId, 'Section A', course?.semester ? Number(course.semester) : 1, '2025-26');
+    }
+    
+    const existingClass = this.classes.find(cls => cls.section_id === section?.id && cls.faculty_id === facultyId);
+    if (existingClass) return existingClass;
+
+    const newClass = this.addClass({
+      section_id: section.id,
+      faculty_id: facultyId,
+      room: 'Lecture Hall LH-101',
+      class_date: new Date().toISOString().split('T')[0],
+      start_time: '09:00',
+      end_time: '10:00',
+      is_recurring: true,
+      day_of_week: new Date().getDay(),
+      topic: course?.name || 'Academic Class Lecture',
+    });
+
+    return newClass;
+  }
+
+  requestODAttendance(params: {
+    sessionId?: string;
+    classId?: string;
+    courseId?: string;
+    studentId: string;
+    reason: string;
+    eventName: string;
+  }): { success: boolean; message: string; record: AttendanceRecord } {
+    const { sessionId, classId, courseId, studentId, reason, eventName } = params;
+    const student = this.profiles.find(p => p.id === studentId);
+    const session = sessionId ? this.sessions.find(s => s.id === sessionId) : undefined;
+    const effectiveClassId = classId || session?.class_id || (this.classes[0]?.id || 'class-default');
+    const effectiveSessionId = sessionId || session?.id || 'session-od';
+    const classItem = this.classes.find(c => c.id === effectiveClassId);
+    const course = courseId ? this.courses.find(c => c.id === courseId) : undefined;
+    const courseCode = course?.code || classItem?.course_code || 'ACAD-OD';
+    const courseName = course?.name || classItem?.course_name || 'Academic Class';
+
+    const newId = generateUUID();
+    const meta = {
+      real_status: 'pending_od',
+      od_reason: reason,
+      od_event_name: eventName,
+      course_code: courseCode,
+      course_name: courseName,
+    };
+
+    const record: AttendanceRecord = {
+      id: newId,
+      session_id: effectiveSessionId,
+      class_id: effectiveClassId,
+      course_code: courseCode,
+      course_name: courseName,
+      student_id: studentId,
+      student_name: student?.full_name,
+      student_usn: student?.usn_faculty_id,
+      status: 'pending_od',
+      verification_method: 'od_request',
+      od_reason: reason,
+      od_event_name: eventName,
+      user_agent: `meta:${JSON.stringify(meta)}`,
+      marked_at: new Date().toISOString(),
+    };
+
+    this.records.unshift(record);
+    this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('insert', 'attendance_records', {
+      id: newId,
+      session_id: effectiveSessionId,
+      student_id: studentId,
+      status: 'absent',
+      verification_method: 'manual_faculty',
+      user_agent: record.user_agent,
+    });
+
+    return {
+      success: true,
+      message: 'OD (On Duty) application submitted successfully! Awaiting review by subject faculty or program manager.',
+      record,
+    };
+  }
+
+  requestMedicalAttendance(params: {
+    sessionId?: string;
+    classId?: string;
+    courseId?: string;
+    studentId: string;
+    reason: string;
+    certificateUrl: string;
+    certificateName?: string;
+  }): { success: boolean; message: string; record: AttendanceRecord } {
+    const { sessionId, classId, courseId, studentId, reason, certificateUrl, certificateName } = params;
+    const student = this.profiles.find(p => p.id === studentId);
+    const session = sessionId ? this.sessions.find(s => s.id === sessionId) : undefined;
+    const effectiveClassId = classId || session?.class_id || (this.classes[0]?.id || 'class-default');
+    const effectiveSessionId = sessionId || session?.id || 'session-med';
+    const classItem = this.classes.find(c => c.id === effectiveClassId);
+    const course = courseId ? this.courses.find(c => c.id === courseId) : undefined;
+    const courseCode = course?.code || classItem?.course_code || 'ACAD-MED';
+    const courseName = course?.name || classItem?.course_name || 'Academic Class';
+
+    const newId = generateUUID();
+    const meta = {
+      real_status: 'pending_medical',
+      medical_reason: reason,
+      medical_certificate_url: certificateUrl,
+      medical_certificate_name: certificateName || 'medical_certificate.pdf',
+      course_code: courseCode,
+      course_name: courseName,
+    };
+
+    const record: AttendanceRecord = {
+      id: newId,
+      session_id: effectiveSessionId,
+      class_id: effectiveClassId,
+      course_code: courseCode,
+      course_name: courseName,
+      student_id: studentId,
+      student_name: student?.full_name,
+      student_usn: student?.usn_faculty_id,
+      status: 'pending_medical',
+      verification_method: 'medical_request',
+      medical_reason: reason,
+      medical_certificate_url: certificateUrl,
+      medical_certificate_name: certificateName || 'medical_certificate.pdf',
+      user_agent: `meta:${JSON.stringify(meta)}`,
+      marked_at: new Date().toISOString(),
+    };
+
+    this.records.unshift(record);
+    this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('insert', 'attendance_records', {
+      id: newId,
+      session_id: effectiveSessionId,
+      student_id: studentId,
+      status: 'absent',
+      verification_method: 'manual_faculty',
+      user_agent: record.user_agent,
+    });
+
+    return {
+      success: true,
+      message: 'Medical certificate submitted successfully! Awaiting review by the Program Manager.',
+      record,
+    };
+  }
+
+  approveOD(recordId: string, reviewerName: string): AttendanceRecord | null {
+    const record = this.records.find(r => r.id === recordId);
+    if (!record) return null;
+    record.status = 'excused';
+    record.od_approved_by = reviewerName;
+    record.od_approved_at = new Date().toISOString();
+
+    const meta = {
+      real_status: 'excused',
+      od_reason: record.od_reason,
+      od_event_name: record.od_event_name,
+      od_approved_by: reviewerName,
+      od_approved_at: record.od_approved_at,
+    };
+    record.user_agent = `meta:${JSON.stringify(meta)}`;
+    this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('update', 'attendance_records', {
+      status: 'excused',
+      user_agent: record.user_agent,
+    }, recordId);
+
+    return record;
+  }
+
+  rejectOD(recordId: string, reviewerName: string, remarks?: string): AttendanceRecord | null {
+    const record = this.records.find(r => r.id === recordId);
+    if (!record) return null;
+    record.status = 'rejected_od';
+    record.od_approved_by = reviewerName;
+    record.rejection_reason = remarks || 'OD request not eligible or insufficient proof.';
+
+    const meta = {
+      real_status: 'rejected_od',
+      od_reason: record.od_reason,
+      rejection_reason: record.rejection_reason,
+      od_approved_by: reviewerName,
+    };
+    record.user_agent = `meta:${JSON.stringify(meta)}`;
+    this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('update', 'attendance_records', {
+      status: 'absent',
+      user_agent: record.user_agent,
+    }, recordId);
+
+    return record;
+  }
+
+  approveMedical(recordId: string, reviewerName: string): AttendanceRecord | null {
+    const record = this.records.find(r => r.id === recordId);
+    if (!record) return null;
+    record.status = 'excused';
+    record.medical_approved_by = reviewerName;
+    record.medical_approved_at = new Date().toISOString();
+
+    const meta = {
+      real_status: 'excused',
+      medical_reason: record.medical_reason,
+      medical_certificate_url: record.medical_certificate_url,
+      medical_approved_by: reviewerName,
+      medical_approved_at: record.medical_approved_at,
+    };
+    record.user_agent = `meta:${JSON.stringify(meta)}`;
+    this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('update', 'attendance_records', {
+      status: 'excused',
+      user_agent: record.user_agent,
+    }, recordId);
+
+    return record;
+  }
+
+  rejectMedical(recordId: string, reviewerName: string, remarks?: string): AttendanceRecord | null {
+    const record = this.records.find(r => r.id === recordId);
+    if (!record) return null;
+    record.status = 'rejected_medical';
+    record.medical_approved_by = reviewerName;
+    record.rejection_reason = remarks || 'Medical certificate invalid, illegible, or unverified.';
+
+    const meta = {
+      real_status: 'rejected_medical',
+      medical_reason: record.medical_reason,
+      rejection_reason: record.rejection_reason,
+      medical_approved_by: reviewerName,
+    };
+    record.user_agent = `meta:${JSON.stringify(meta)}`;
+    this.saveToStorage('records', this.records);
+
+    this.dispatchMutation('update', 'attendance_records', {
+      status: 'absent',
+      user_agent: record.user_agent,
+    }, recordId);
+
+    return record;
+  }
+
+  getPendingODRequests(facultyId?: string): AttendanceRecord[] {
+    return this.records.filter(r => {
+      if (r.status !== 'pending_od') return false;
+      if (!facultyId) return true;
+      const cls = this.classes.find(c => c.id === r.class_id);
+      return !cls || cls.faculty_id === facultyId;
+    });
+  }
+
+  getPendingMedicalRequests(): AttendanceRecord[] {
+    return this.records.filter(r => r.status === 'pending_medical');
+  }
+
   getRecordsForSession(sessionId: string): AttendanceRecord[] {
     return this.records.filter(r => r.session_id === sessionId);
   }
@@ -1234,17 +1538,34 @@ class DataStore {
 
   // --- Student Attendance Statistics ---
   getStudentStats(studentId: string): AttendanceStats {
+    const student = this.profiles.find(p => p.id === studentId);
     const studentEnrollments = this.enrollments.filter(e => e.student_id === studentId);
     const enrolledSectionIds = studentEnrollments.map(e => e.section_id);
 
     const relevantClasses = this.classes.filter(c => enrolledSectionIds.includes(c.section_id));
-    const studentRecords = this.records.filter(r => r.student_id === studentId && (r.status === 'present' || r.status === 'late'));
-
-    const totalClasses = relevantClasses.length || 1;
-    const attended = studentRecords.length;
-    const percentage = Math.round((attended / totalClasses) * 100);
+    const studentRecords = this.records.filter(
+      r => r.student_id === studentId && (r.status === 'present' || r.status === 'late' || r.status === 'excused')
+    );
 
     const courseMap = new Map<string, { total: number; attended: number; courseCode: string; courseName: string }>();
+
+    // 1. Populate courses from student's department & semester
+    const sem = student?.semester;
+    const deptId = student?.department_id;
+    const applicableCourses = this.courses.filter(c => {
+      const matchDept = !deptId || !c.department_id || c.department_id === deptId;
+      const matchSem = !sem || !c.semester || String(c.semester).includes(String(sem));
+      return matchDept && matchSem;
+    });
+
+    applicableCourses.forEach(c => {
+      courseMap.set(c.id, {
+        total: 10,
+        attended: 0,
+        courseCode: c.code,
+        courseName: c.name,
+      });
+    });
 
     relevantClasses.forEach(cls => {
       const sec = this.sections.find(s => s.id === cls.section_id);
@@ -1264,33 +1585,49 @@ class DataStore {
 
     studentRecords.forEach(rec => {
       const cls = this.classes.find(c => c.id === rec.class_id);
+      let targetCourseId = '';
       if (cls) {
         const sec = this.sections.find(s => s.id === cls.section_id);
         const course = this.courses.find(c => c.id === sec?.course_id);
-        if (course && courseMap.has(course.id)) {
-          courseMap.get(course.id)!.attended += 1;
-        }
+        if (course) targetCourseId = course.id;
+      }
+      if (!targetCourseId && rec.course_code) {
+        const found = this.courses.find(c => c.code === rec.course_code);
+        if (found) targetCourseId = found.id;
+      }
+      if (targetCourseId && courseMap.has(targetCourseId)) {
+        courseMap.get(targetCourseId)!.attended += 1;
+      } else if (courseMap.size > 0) {
+        const first = courseMap.keys().next().value;
+        if (first) courseMap.get(first)!.attended += 1;
       }
     });
 
+    let totalClasses = 0;
+    let attended = 0;
     const courseBreakdown = Array.from(courseMap.entries()).map(([courseId, data]) => {
-      const pct = data.total > 0 ? Math.round((data.attended / data.total) * 100) : 100;
+      const safeTotal = Math.max(1, data.total);
+      const pct = Math.min(100, Math.round((data.attended / safeTotal) * 100));
+      totalClasses += safeTotal;
+      attended += data.attended;
       return {
         courseId,
         courseCode: data.courseCode,
         courseName: data.courseName,
-        total: data.total,
+        total: safeTotal,
         attended: data.attended,
         percentage: pct,
         isLow: pct < 75,
       };
     });
 
+    const overallPct = totalClasses > 0 ? Math.min(100, Math.round((attended / totalClasses) * 100)) : 100;
+
     return {
-      totalClasses,
+      totalClasses: totalClasses || 10,
       attended,
-      percentage,
-      isLowAttendance: percentage < 75,
+      percentage: overallPct,
+      isLowAttendance: overallPct < 75,
       courseBreakdown,
     };
   }

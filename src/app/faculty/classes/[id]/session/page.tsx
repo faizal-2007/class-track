@@ -173,6 +173,68 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
     }
   };
 
+  const handleQuickToggle = async (studentId: string, status: 'present' | 'late' | 'absent' | 'excused') => {
+    if (!user) return;
+    const sessionId = activeSession?.id || `manual-session-${classId}`;
+    try {
+      await fetch('/api/attendance/override', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          studentId,
+          status,
+          facultyId: user.id,
+        }),
+      });
+      fetchStatus();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleApproveODSession = async (recordId: string) => {
+    if (!user) return;
+    try {
+      await fetch('/api/attendance/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'od',
+          action: 'approve',
+          recordId,
+          reviewerName: user.full_name,
+        }),
+      });
+      fetchStatus();
+    } catch {
+      db.approveOD(recordId, user.full_name);
+      fetchStatus();
+    }
+  };
+
+  const handleRejectODSession = async (recordId: string) => {
+    if (!user) return;
+    const remarks = prompt('Rejection remarks:', 'OD not verified') || 'OD not verified';
+    try {
+      await fetch('/api/attendance/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'od',
+          action: 'reject',
+          recordId,
+          reviewerName: user.full_name,
+          remarks,
+        }),
+      });
+      fetchStatus();
+    } catch {
+      db.rejectOD(recordId, user.full_name, remarks);
+      fetchStatus();
+    }
+  };
+
   const handleManualOverride = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!overrideStudentId || !user) return;
@@ -412,15 +474,21 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
             <div className="divide-y divide-gray-100 max-h-[500px] overflow-y-auto">
               {enrolledStudents.map((enr) => {
                 const record = records.find(r => r.student_id === enr.student_id);
+                const status = record?.status || 'absent';
+
                 return (
-                  <div key={enr.student_id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/70 transition-colors">
+                  <div key={enr.student_id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/70 transition-colors">
                     <div className="flex items-center gap-3">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                        record?.status === 'present' 
+                        status === 'present' 
                           ? 'bg-emerald-100 text-emerald-800' 
-                          : record?.status === 'late'
+                          : status === 'late'
                           ? 'bg-amber-100 text-amber-800'
-                          : 'bg-gray-100 text-gray-400'
+                          : status === 'excused'
+                          ? 'bg-purple-100 text-purple-800'
+                          : status === 'pending_od'
+                          ? 'bg-blue-100 text-blue-800'
+                          : 'bg-gray-100 text-gray-500'
                       }`}>
                         {enr.student_name ? enr.student_name[0] : 'S'}
                       </div>
@@ -429,38 +497,91 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
                           {enr.student_name}
                         </p>
                         <p className="text-[10px] font-mono text-gray-500">
-                          {enr.student_usn}
+                          {enr.student_usn} {record?.marked_at && `• ${new Date(record.marked_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      {record ? (
-                        <div className="text-right">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                            record.status === 'present'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : record.status === 'late'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-gray-200 text-gray-700'
-                          }`}>
-                            <CheckCircle className="w-3 h-3" />
-                            {record.status}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {status === 'pending_od' ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                            OD Pending
                           </span>
-                          <p className="text-[10px] font-mono text-gray-400 mt-0.5">
-                            {new Date(record.marked_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                          </p>
+                          <button
+                            onClick={() => record && handleApproveODSession(record.id)}
+                            className="px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 shadow-xs"
+                            title="Approve OD"
+                          >
+                            Approve OD
+                          </button>
+                          <button
+                            onClick={() => record && handleRejectODSession(record.id)}
+                            className="px-2 py-1 rounded bg-red-50 text-red-700 text-[10px] font-bold hover:bg-red-100 border border-red-200"
+                            title="Reject OD"
+                          >
+                            Reject
+                          </button>
                         </div>
                       ) : (
-                        <span className="text-[11px] font-semibold text-gray-400 bg-gray-50 px-2 py-0.5 rounded">
-                          Not Marked
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                          status === 'present'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : status === 'late'
+                            ? 'bg-amber-100 text-amber-800'
+                            : status === 'excused'
+                            ? 'bg-purple-100 text-purple-800'
+                            : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          <CheckCircle className="w-3 h-3" />
+                          {status}
                         </span>
                       )}
+
+                      {/* Quick 1-click status overrides */}
+                      <div className="flex items-center gap-0.5 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+                        <button
+                          onClick={() => handleQuickToggle(enr.student_id, 'present')}
+                          className={`px-2 py-0.5 rounded text-[10px] font-black transition-colors ${
+                            status === 'present' ? 'bg-emerald-600 text-white' : 'hover:bg-white text-gray-700'
+                          }`}
+                          title="Mark Present"
+                        >
+                          P
+                        </button>
+                        <button
+                          onClick={() => handleQuickToggle(enr.student_id, 'late')}
+                          className={`px-2 py-0.5 rounded text-[10px] font-black transition-colors ${
+                            status === 'late' ? 'bg-amber-500 text-white' : 'hover:bg-white text-gray-700'
+                          }`}
+                          title="Mark Late"
+                        >
+                          L
+                        </button>
+                        <button
+                          onClick={() => handleQuickToggle(enr.student_id, 'absent')}
+                          className={`px-2 py-0.5 rounded text-[10px] font-black transition-colors ${
+                            status === 'absent' ? 'bg-red-600 text-white' : 'hover:bg-white text-gray-700'
+                          }`}
+                          title="Mark Absent"
+                        >
+                          A
+                        </button>
+                        <button
+                          onClick={() => handleQuickToggle(enr.student_id, 'excused')}
+                          className={`px-2 py-0.5 rounded text-[10px] font-black transition-colors ${
+                            status === 'excused' ? 'bg-purple-600 text-white' : 'hover:bg-white text-gray-700'
+                          }`}
+                          title="Mark Excused / OD"
+                        >
+                          OD
+                        </button>
+                      </div>
 
                       <button
                         onClick={() => {
                           setOverrideStudentId(enr.student_id);
-                          setOverrideStatus(record?.status || 'present');
+                          setOverrideStatus(record?.status === 'late' || record?.status === 'excused' || record?.status === 'absent' ? record.status : 'present');
                           setShowOverrideModal(true);
                         }}
                         className="p-1.5 text-gray-400 hover:text-[#1e3a8a] rounded hover:bg-gray-100 transition-colors"

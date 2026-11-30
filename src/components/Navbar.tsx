@@ -17,7 +17,8 @@ import {
   ShieldCheck, 
   BookOpen, 
   Users,
-  RefreshCw
+  RefreshCw,
+  Award
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -45,6 +46,7 @@ export default function Navbar() {
         { label: 'Faculty Directory', href: '/manager/faculty', icon: Users },
         { label: 'Students', href: '/manager/students', icon: BookOpen },
         { label: 'Subjects & Teachers', href: '/manager/subjects', icon: BookOpen },
+        { label: 'OD & Leaves', href: '/manager/approvals', icon: Award },
         { label: 'Password Reset', href: '/manager/resets', icon: RefreshCw },
       ];
     }

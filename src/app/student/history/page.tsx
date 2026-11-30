@@ -15,7 +15,12 @@ import {
   KeyRound, 
   UserCheck,
   Search,
-  Filter
+  Filter,
+  Award,
+  FileText,
+  FileCheck,
+  ShieldCheck,
+  ExternalLink
 } from 'lucide-react';
 
 export default function StudentHistoryPage() {
@@ -32,24 +37,48 @@ export default function StudentHistoryPage() {
   }, [user]);
 
   const filteredRecords = records.filter(r => {
-    const matchesStatus = filterStatus === 'all' || r.status === filterStatus;
+    const matchesStatus = filterStatus === 'all' || 
+      (filterStatus === 'present' && r.status === 'present') ||
+      (filterStatus === 'late' && r.status === 'late') ||
+      (filterStatus === 'od' && (r.status === 'pending_od' || (r.status === 'excused' && r.verification_method === 'od_request') || r.status === 'rejected_od')) ||
+      (filterStatus === 'medical' && (r.status === 'pending_medical' || (r.status === 'excused' && r.verification_method === 'medical_request') || r.status === 'rejected_medical')) ||
+      (filterStatus === 'absent' && r.status === 'absent');
+
     const matchesSearch = !searchQuery || 
+      (r.course_code && r.course_code.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (r.course_name && r.course_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (r.verification_method && r.verification_method.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (r.od_event_name && r.od_event_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (r.status && r.status.toLowerCase().includes(searchQuery.toLowerCase()));
+
     return matchesStatus && matchesSearch;
   });
 
-  const getMethodBadge = (method: string) => {
-    if (method === 'qr_scan') {
+  const getMethodBadge = (record: AttendanceRecord) => {
+    if (record.verification_method === 'od_request' || record.status === 'pending_od') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
+          <Award className="w-3 h-3" /> On Duty (OD)
+        </span>
+      );
+    }
+    if (record.verification_method === 'medical_request' || record.status === 'pending_medical') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+          <FileText className="w-3 h-3" /> Medical Leave
+        </span>
+      );
+    }
+    if (record.verification_method === 'qr_scan') {
       return (
         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
           <QrCode className="w-3 h-3" /> QR Scan
         </span>
       );
     }
-    if (method === 'numeric_code') {
+    if (record.verification_method === 'numeric_code') {
       return (
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100">
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">
           <KeyRound className="w-3 h-3" /> 6-Digit Code
         </span>
       );
@@ -61,7 +90,8 @@ export default function StudentHistoryPage() {
     );
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (record: AttendanceRecord) => {
+    const status = record.status;
     if (status === 'present') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">
@@ -73,6 +103,34 @@ export default function StudentHistoryPage() {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">
           <Clock className="w-3.5 h-3.5" /> Late
+        </span>
+      );
+    }
+    if (status === 'excused') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-purple-100 text-purple-800">
+          <CheckCircle className="w-3.5 h-3.5" /> Excused (Credit)
+        </span>
+      );
+    }
+    if (status === 'pending_od') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800">
+          <Clock className="w-3.5 h-3.5" /> OD Pending
+        </span>
+      );
+    }
+    if (status === 'pending_medical') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-100 text-cyan-800">
+          <Clock className="w-3.5 h-3.5" /> Med Pending
+        </span>
+      );
+    }
+    if (status === 'rejected_od' || status === 'rejected_medical') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-red-100 text-red-800">
+          <AlertCircle className="w-3.5 h-3.5" /> Rejected
         </span>
       );
     }
@@ -98,7 +156,7 @@ export default function StudentHistoryPage() {
             Personal Attendance Log
           </h1>
           <p className="text-xs text-gray-500">
-            Chronological record of verified class attendance entries.
+            Chronological record of verified class attendance, On Duty (OD) applications, and medical certificates.
           </p>
         </div>
 
@@ -116,7 +174,7 @@ export default function StudentHistoryPage() {
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
           <input
             type="text"
-            placeholder="Search method or status..."
+            placeholder="Search subject, OD, or method..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-hidden focus:border-[#1e3a8a]"
@@ -125,7 +183,7 @@ export default function StudentHistoryPage() {
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Filter className="w-4 h-4 text-gray-400" />
-          <span className="text-xs text-gray-500">Status:</span>
+          <span className="text-xs text-gray-500">Filter:</span>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
@@ -134,6 +192,8 @@ export default function StudentHistoryPage() {
             <option value="all">All Records</option>
             <option value="present">Present Only</option>
             <option value="late">Late Only</option>
+            <option value="od">On Duty (OD) Records</option>
+            <option value="medical">Medical Certificates</option>
             <option value="absent">Absent</option>
           </select>
         </div>
@@ -150,48 +210,62 @@ export default function StudentHistoryPage() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-4">Date & Time</th>
+                  <th className="py-3 px-4">Date &amp; Time</th>
+                  <th className="py-3 px-4">Subject</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Verification Method</th>
-                  <th className="py-3 px-4">Session Ref</th>
-                  <th className="py-3 px-4">Network IP</th>
+                  <th className="py-3 px-4">Method / Category</th>
+                  <th className="py-3 px-4">Notes &amp; Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredRecords.map((r) => (
-                  <tr key={r.id} className="hover:bg-blue-50/30 transition-colors">
+                {filteredRecords.map((rec) => (
+                  <tr key={rec.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                        <div>
-                          <p className="font-semibold text-gray-900">
-                            {new Date(r.marked_at).toLocaleDateString('en-IN', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </p>
-                          <p className="text-[10px] text-gray-400 font-mono">
-                            {new Date(r.marked_at).toLocaleTimeString('en-IN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                            })}
-                          </p>
-                        </div>
+                      <div className="font-semibold text-gray-900">
+                        {new Date(rec.marked_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      </div>
+                      <div className="font-mono text-[10px] text-gray-400">
+                        {new Date(rec.marked_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      {getStatusBadge(r.status)}
+                      <span className="font-mono font-bold text-[#1e3a8a] bg-blue-50 px-1.5 py-0.5 rounded text-[10px]">
+                        {rec.course_code || 'ACAD'}
+                      </span>
+                      <p className="font-semibold text-gray-800 text-[11px] mt-0.5">
+                        {rec.course_name || 'Academic Class'}
+                      </p>
                     </td>
                     <td className="py-3 px-4">
-                      {getMethodBadge(r.verification_method)}
+                      {getStatusBadge(rec)}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-gray-500">
-                      {r.session_id.substring(0, 12)}...
+                    <td className="py-3 px-4">
+                      {getMethodBadge(rec)}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-gray-500">
-                      {r.ip_address || '127.0.0.1'}
+                    <td className="py-3 px-4 text-gray-600 max-w-xs">
+                      {rec.od_event_name && (
+                        <p className="font-medium text-gray-900">Event: {rec.od_event_name}</p>
+                      )}
+                      {rec.od_reason && (
+                        <p className="text-[11px] text-gray-500">OD: {rec.od_reason}</p>
+                      )}
+                      {rec.medical_reason && (
+                        <p className="text-[11px] text-gray-500">Medical: {rec.medical_reason}</p>
+                      )}
+                      {rec.rejection_reason && (
+                        <p className="text-[10px] text-red-600 font-medium">Rejection Remarks: {rec.rejection_reason}</p>
+                      )}
+                      {rec.medical_certificate_url && (
+                        <a
+                          href={rec.medical_certificate_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] font-bold text-emerald-700 hover:underline flex items-center gap-1 mt-1"
+                        >
+                          <FileCheck className="w-3 h-3" />
+                          <span>View Certificate</span>
+                        </a>
+                      )}
                     </td>
                   </tr>
                 ))}

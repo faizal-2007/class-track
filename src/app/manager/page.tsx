@@ -18,7 +18,8 @@ import {
   FileText,
   UploadCloud,
   Download,
-  Eye
+  Eye,
+  Award
 } from 'lucide-react';
 import { ProgramDocument } from '@/types';
 
@@ -30,6 +31,7 @@ export default function ProgramManagerDashboard() {
   const [assignedCount, setAssignedCount] = useState(0);
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
   const [isCurriculumActive, setIsCurriculumActive] = useState(true);
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
 
   useEffect(() => {
     const profiles = db.getProfiles();
@@ -40,6 +42,9 @@ export default function ProgramManagerDashboard() {
     setAssignedCount(crs.filter(c => c.assigned_faculty_id).length);
     setIsCurriculumActive(db.isCurriculumActive());
     setProgramDocs(db.getProgramDocuments());
+    const records = db.getAllRecords();
+    const pending = records.filter((r: any) => r.status === 'pending_medical' || r.status === 'pending_od').length;
+    setPendingApprovalsCount(pending);
   }, []);
 
   return (
@@ -236,6 +241,26 @@ export default function ProgramManagerDashboard() {
           </h3>
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">
             Send password reset recovery links directly to faculty or students who have forgotten their credentials.
+          </p>
+        </Link>
+        <Link
+          href="/manager/approvals"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-purple-600 transition-all shadow-xs group relative overflow-hidden"
+        >
+          {pendingApprovalsCount > 0 && (
+            <span className="absolute top-3 right-3 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-black">
+              {pendingApprovalsCount} Pending
+            </span>
+          )}
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Award className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-purple-700 flex items-center justify-between">
+            <span>OD &amp; Medical Approvals</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Review uploaded medical certificates and evaluate On Duty (OD) condonation requests from students.
           </p>
         </Link>
       </div>
