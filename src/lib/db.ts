@@ -445,6 +445,20 @@ class DataStore {
     return false;
   }
 
+  deleteProfiles(ids: string[]): number {
+    const idSet = new Set(ids);
+    const initialLen = this.profiles.length;
+    this.profiles = this.profiles.filter(p => !idSet.has(p.id));
+    const deletedCount = initialLen - this.profiles.length;
+    if (deletedCount > 0) {
+      this.saveToStorage('profiles', this.profiles);
+      for (const id of ids) {
+        this.dispatchMutation('delete', 'profiles', undefined, id);
+      }
+    }
+    return deletedCount;
+  }
+
   sendPasswordReset(email: string): { success: boolean; message: string; resetLink: string } {
     const user = this.getProfileByEmail(email);
     if (!user) {
