@@ -189,12 +189,14 @@ export default function LoginPage() {
               <div className="mt-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-[11px] text-gray-600 space-y-2">
                 <p className="font-semibold text-[#1e3a8a]">Registered Institutional Accounts (@yenepoya.edu.in):</p>
                 <div className="space-y-1 font-mono text-[10px]">
+                  <div>• <strong>Teaching Faculty (Prof. Mohammed Faizal)</strong>: <code className="text-blue-900">faculty.cse@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Faculty@cse2025</code></div>
+                  <div>• <strong>Student (Mohammed Faizal)</strong>: <code className="text-blue-900">student.cse@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Student@2025</code></div>
                   <div>• <strong>Dean (Dr. R. G. D&apos;Souza)</strong>: <code className="text-blue-900">deanengg@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Dean@yset2025</code></div>
                   <div>• <strong>HOD - CSE (Dr. Prabhakara B. K)</strong>: <code className="text-blue-900">hodengg@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">HOD@cse2025</code></div>
                   <div>• <strong>Program Manager (Mr. Yashwin V Shettighar)</strong>: <code className="text-blue-900">yashwinvshettighar@yenepoya.edu.in</code> | Pass: <code className="text-gray-700">Proxima@pm2025</code></div>
                 </div>
                 <p className="text-[10px] text-gray-500 italic pt-1">
-                  Faculty and student cohorts will be granted access upon real data import via the Admin/Manager portals.
+                  Use Teaching Faculty to start an attendance session and QR display, and Student to scan and mark attendance.
                 </p>
               </div>
             )}

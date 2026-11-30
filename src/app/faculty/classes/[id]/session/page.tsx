@@ -51,31 +51,51 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
   const [overrideStatus, setOverrideStatus] = useState<'present' | 'late' | 'absent' | 'excused'>('present');
   const [showOverrideModal, setShowOverrideModal] = useState<boolean>(false);
 
-  const fetchStatus = useCallback(() => {
+  const fetchStatus = useCallback(async () => {
     if (!classId) return;
-    const session = db.getActiveSessionForClass(classId);
-    setActiveSession(session);
-    if (session) {
-      const recs = db.getRecordsForSession(session.id);
+    
+    // Check local store first
+    const localSession = db.getActiveSessionForClass(classId);
+    if (localSession) {
+      setActiveSession(localSession);
+      const recs = db.getRecordsForSession(localSession.id);
       setRecords(recs);
-    } else {
-      const classRecs = db.getRecordsForClass(classId);
-      setRecords(classRecs);
+    }
+
+    // Query server for live status and records
+    try {
+      const res = await fetch(`/api/session/status?classId=${classId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          if (data.session) {
+            setActiveSession(data.session);
+            db.saveAttendanceSession(data.session);
+          } else if (!localSession) {
+            setActiveSession(null);
+          }
+          if (Array.isArray(data.records)) {
+            setRecords(data.records);
+          }
+        }
+      }
+    } catch {
+      // fallback to local
     }
   }, [classId]);
 
   useEffect(() => {
     const cls = db.getClassById(classId);
-    setClassItem(cls);
     if (cls) {
+      setClassItem(cls);
       const enr = db.getEnrollments(cls.section_id);
       setEnrolledStudents(enr);
     }
-    fetchStatus();
+    void fetchStatus();
 
     // Poll live attendance records every 2 seconds
     const interval = setInterval(() => {
-      fetchStatus();
+      void fetchStatus();
     }, 2000);
 
     return () => clearInterval(interval);
@@ -95,6 +115,7 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
         const data = await res.json();
         if (data.success && data.session) {
           setActiveSession(data.session);
+          db.saveAttendanceSession(data.session);
         }
       } catch (e) {
         console.error('Auto QR refresh error:', e);
@@ -121,7 +142,11 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
       const data = await res.json();
       if (data.success && data.session) {
         setActiveSession(data.session);
-        fetchStatus();
+        db.saveAttendanceSession(data.session);
+        if (data.classItem) {
+          setClassItem(data.classItem);
+        }
+        await fetchStatus();
       }
     } catch (err) {
       console.error('Failed to start attendance session:', err);
@@ -140,7 +165,9 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: activeSession.id }),
       });
-      fetchStatus();
+      db.closeAttendanceSession(activeSession.id);
+      setActiveSession(null);
+      await fetchStatus();
     } catch (e) {
       console.error(e);
     }

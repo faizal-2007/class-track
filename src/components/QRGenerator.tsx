@@ -25,9 +25,15 @@ export default function QRGenerator({
   useEffect(() => {
     if (!canvasRef.current || !value) return;
 
+    let qrContent = value;
+    if (typeof window !== 'undefined' && !value.startsWith('http')) {
+      const origin = window.location.origin;
+      qrContent = `${origin}/student/scan?token=${encodeURIComponent(value)}${numericCode ? `&code=${numericCode}` : ''}`;
+    }
+
     QRCode.toCanvas(
       canvasRef.current,
-      value,
+      qrContent,
       {
         width: size,
         margin: 2,
@@ -35,13 +41,13 @@ export default function QRGenerator({
           dark: '#1e3a8a', // Brand navy for the QR modules
           light: '#ffffff',
         },
-        errorCorrectionLevel: 'H',
+        errorCorrectionLevel: 'M',
       },
       (error) => {
         if (error) console.error('Error generating QR Code:', error);
       }
     );
-  }, [value, size]);
+  }, [value, size, numericCode]);
 
   const copyCode = () => {
     if (numericCode) {

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import QRScanner from '@/components/QRScanner';
 import confetti from 'canvas-confetti';
@@ -12,11 +13,14 @@ import {
   KeyRound, 
   Clock, 
   Smartphone,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles,
+  UserCheck
 } from 'lucide-react';
 
-export default function StudentScanPage() {
+function StudentScanContent() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
   const [manualCode, setManualCode] = useState('');
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
@@ -29,22 +33,35 @@ export default function StudentScanPage() {
     };
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasAutoSubmitted, setHasAutoSubmitted] = useState(false);
 
   const triggerCelebration = () => {
     try {
       confetti({
-        particleCount: 80,
-        spread: 60,
+        particleCount: 100,
+        spread: 70,
         origin: { y: 0.6 },
         colors: ['#92d40e', '#1e3a8a', '#1b9aaa', '#ffd700'],
       });
-    } catch (e) {
+    } catch {
       // ignore
     }
   };
 
   const submitAttendanceTokenOrCode = async (tokenOrCode: string) => {
-    if (!user) return;
+    if (!user) {
+      // If student is not logged in yet, prompt them
+      setStatusMessage({
+        type: 'error',
+        title: 'Sign In Required',
+        description: 'Please sign in to your student account to record attendance.',
+      });
+      return;
+    }
+
+    const trimmed = tokenOrCode.trim();
+    if (!trimmed) return;
+
     setIsSubmitting(true);
     setStatusMessage(null);
 
@@ -53,7 +70,7 @@ export default function StudentScanPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          tokenOrCode: tokenOrCode.trim(),
+          tokenOrCode: trimmed,
           studentId: user.id,
         }),
       });
@@ -71,19 +88,19 @@ export default function StudentScanPage() {
         setStatusMessage({
           type: 'success',
           title: 'Attendance Recorded!',
-          description: data.message || 'Successfully marked attendance.',
+          description: data.message || 'Successfully recorded attendance as PRESENT.',
           details: {
             time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
             status: data.record?.status?.toUpperCase() || 'PRESENT',
-            method: data.record?.verification_method === 'qr_scan' ? 'Dynamic QR Scan' : '6-Digit Fallback Code',
+            method: data.record?.verification_method === 'numeric_code' ? '6-Digit Fallback Pin' : 'Dynamic QR Scan',
           },
         });
         setManualCode('');
       }
-    } catch (err: unknown) {
+    } catch {
       setStatusMessage({
         type: 'error',
-        title: 'Connection Error',
+        title: 'Network Communication Error',
         description: 'Failed to communicate with attendance server. Please retry.',
       });
     } finally {
@@ -91,10 +108,26 @@ export default function StudentScanPage() {
     }
   };
 
+  // Auto-detect token or code in URL parameters (e.g. from mobile camera tap)
+  useEffect(() => {
+    if (hasAutoSubmitted || !user) return;
+
+    const urlToken = searchParams.get('token');
+    const urlCode = searchParams.get('code');
+
+    if (urlToken || urlCode) {
+      setHasAutoSubmitted(true);
+      if (urlCode && !urlToken) {
+        setManualCode(urlCode);
+      }
+      void submitAttendanceTokenOrCode(urlToken || urlCode || '');
+    }
+  }, [searchParams, user, hasAutoSubmitted]);
+
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (manualCode.trim().length < 6) return;
-    submitAttendanceTokenOrCode(manualCode.trim());
+    void submitAttendanceTokenOrCode(manualCode.trim());
   };
 
   return (
@@ -108,8 +141,8 @@ export default function StudentScanPage() {
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Student Dashboard</span>
         </Link>
-        <span className="text-[11px] font-mono text-gray-400">
-          Student ID: {user?.usn_faculty_id}
+        <span className="text-[11px] font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">
+          {user?.usn_faculty_id || 'Student Portal'}
         </span>
       </div>
 
@@ -122,14 +155,14 @@ export default function StudentScanPage() {
           <h1 className="text-xl font-black text-gray-900 tracking-tight">
             Mark Class Attendance
           </h1>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
             Scan the live faculty QR code or enter the 6-digit session pin below.
           </p>
         </div>
 
         {/* Success or Error Alert */}
         {statusMessage && (
-          <div className={`p-4 rounded-xl mb-6 border ${
+          <div className={`p-4 rounded-xl mb-6 border transition-all ${
             statusMessage.type === 'success' 
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900' 
               : 'bg-red-50 border-red-200 text-red-900'
@@ -144,10 +177,10 @@ export default function StudentScanPage() {
                 <h4 className="text-xs font-bold">{statusMessage.title}</h4>
                 <p className="text-xs mt-0.5 opacity-90">{statusMessage.description}</p>
                 {statusMessage.details && (
-                  <div className="mt-2 pt-2 border-t border-emerald-200/60 grid grid-cols-3 gap-2 text-[10px]">
+                  <div className="mt-3 pt-2.5 border-t border-emerald-200/60 grid grid-cols-3 gap-2 text-[10px]">
                     <div>
                       <span className="text-gray-500 block">Status:</span>
-                      <strong className="text-emerald-800">{statusMessage.details.status}</strong>
+                      <strong className="text-emerald-800 font-extrabold">{statusMessage.details.status}</strong>
                     </div>
                     <div>
                       <span className="text-gray-500 block">Timestamp:</span>
@@ -155,7 +188,7 @@ export default function StudentScanPage() {
                     </div>
                     <div>
                       <span className="text-gray-500 block">Method:</span>
-                      <strong>{statusMessage.details.method}</strong>
+                      <strong className="text-blue-900">{statusMessage.details.method}</strong>
                     </div>
                   </div>
                 )}
@@ -164,11 +197,11 @@ export default function StudentScanPage() {
           </div>
         )}
 
-        {/* 1. Camera QR Scanner */}
+        {/* 1. Camera & Photo QR Scanner */}
         <div className="mb-6">
           <QRScanner
             onScanSuccess={(decodedText) => {
-              submitAttendanceTokenOrCode(decodedText);
+              void submitAttendanceTokenOrCode(decodedText);
             }}
           />
         </div>
@@ -177,7 +210,7 @@ export default function StudentScanPage() {
         <div className="relative flex py-2 items-center my-4">
           <div className="grow border-t border-gray-200"></div>
           <span className="shrink mx-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-            OR Fallback Code
+            OR Fallback Pin
           </span>
           <div className="grow border-t border-gray-200"></div>
         </div>
@@ -186,7 +219,7 @@ export default function StudentScanPage() {
         <form onSubmit={handleManualSubmit} className="space-y-3">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Enter 6-Digit Faculty Code
+              Enter 6-Digit Faculty Session Pin
             </label>
             <div className="relative">
               <input
@@ -215,7 +248,7 @@ export default function StudentScanPage() {
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>Verify & Mark Present</span>
+                <span>Verify Pin &amp; Mark Present</span>
               </>
             )}
           </button>
@@ -224,10 +257,18 @@ export default function StudentScanPage() {
         {/* Security Notice */}
         <div className="mt-6 pt-4 border-t border-gray-100 text-center text-[10px] text-gray-400 leading-normal">
           <p>
-            Attendance is cryptographically timestamped and bound to section enrollments. Proxy attendance attempts are flagged to course faculty.
+            Attendance is cryptographically timestamped and verified with class enrollment records.
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function StudentScanPage() {
+  return (
+    <Suspense fallback={<div className="max-w-xl mx-auto p-8 text-center text-xs text-gray-500">Loading attendance scanner...</div>}>
+      <StudentScanContent />
+    </Suspense>
   );
 }

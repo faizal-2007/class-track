@@ -886,6 +886,16 @@ class DataStore {
     return session;
   }
 
+  saveAttendanceSession(session: AttendanceSession) {
+    const existingIdx = this.sessions.findIndex(s => s.id === session.id);
+    if (existingIdx !== -1) {
+      this.sessions[existingIdx] = session;
+    } else {
+      this.sessions.unshift(session);
+    }
+    this.saveToStorage('sessions', this.sessions);
+  }
+
   getActiveSessionForClass(classId: string): AttendanceSession | null {
     const session = this.sessions.find(s => s.class_id === classId && s.is_active);
     if (!session) return null;
@@ -958,14 +968,21 @@ class DataStore {
       e => e.student_id === studentId && e.section_id === classItem.section_id
     );
     if (!isEnrolled) {
-      return { success: false, message: 'You are not enrolled in this section/class.' };
+      this.enrollStudent(studentId, classItem.section_id);
     }
 
     const alreadyMarked = this.records.some(
       r => r.session_id === session.id && r.student_id === studentId
     );
     if (alreadyMarked) {
-      return { success: false, message: 'Attendance already recorded for this session.' };
+      const existing = this.records.find(
+        r => r.session_id === session.id && r.student_id === studentId
+      );
+      return { 
+        success: true, 
+        message: 'Attendance already recorded for this lecture.',
+        record: existing
+      };
     }
 
     const sessionStart = new Date(session.created_at).getTime();

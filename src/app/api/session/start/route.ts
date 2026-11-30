@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { generateSignedSessionToken } from '@/lib/tokenSecurity';
+import { supabaseAdmin, isServerSupabaseConfigured } from '@/lib/supabaseServer';
 
 export async function POST(request: Request) {
   try {
@@ -11,7 +12,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Class ID is required.' }, { status: 400 });
     }
 
-    const classItem = db.getClassById(classId);
+    let classItem = db.getClassById(classId);
+    if (!classItem && isServerSupabaseConfigured && supabaseAdmin) {
+      const { data } = await supabaseAdmin.from('classes').select('*').eq('id', classId).maybeSingle();
+      if (data) classItem = data as any;
+    }
+
     if (!classItem) {
       return NextResponse.json({ error: 'Class not found.' }, { status: 404 });
     }
@@ -27,6 +33,49 @@ export async function POST(request: Request) {
       late_threshold_minutes: Number(lateThresholdMinutes),
       refresh_interval_seconds: Number(refreshInterval),
     });
+
+    // Also persist directly to Supabase if configured
+    if (isServerSupabaseConfigured && supabaseAdmin) {
+      try {
+        // Ensure class exists in Supabase classes table first to prevent foreign key errors
+        const { data: dbClass } = await supabaseAdmin.from('classes').select('id').eq('id', classId).maybeSingle();
+        if (!dbClass) {
+          await supabaseAdmin.from('classes').insert({
+            id: classItem.id,
+            section_id: classItem.section_id,
+            faculty_id: classItem.faculty_id,
+            room: classItem.room,
+            class_date: classItem.class_date,
+            start_time: classItem.start_time,
+            end_time: classItem.end_time,
+            is_recurring: classItem.is_recurring ?? false,
+            day_of_week: classItem.day_of_week ?? null,
+            topic: classItem.topic || null,
+          });
+        }
+
+        // Close any existing active sessions for this class
+        await supabaseAdmin
+          .from('attendance_sessions')
+          .update({ is_active: false })
+          .eq('class_id', classId);
+
+        // Insert new active session
+        await supabaseAdmin.from('attendance_sessions').insert({
+          id: session.id,
+          class_id: session.class_id,
+          session_token: session.session_token,
+          numeric_code: session.numeric_code,
+          expires_at: session.expires_at,
+          is_active: true,
+          allow_late: session.allow_late,
+          late_threshold_minutes: session.late_threshold_minutes,
+          refresh_interval_seconds: session.refresh_interval_seconds,
+        });
+      } catch (sbErr) {
+        console.warn('Supabase session insert notice:', sbErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

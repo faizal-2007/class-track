@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { supabaseAdmin, isServerSupabaseConfigured } from '@/lib/supabaseServer';
 
 export async function POST(request: Request) {
   try {
@@ -10,6 +11,17 @@ export async function POST(request: Request) {
     }
 
     const closed = db.closeAttendanceSession(sessionId);
+
+    if (isServerSupabaseConfigured && supabaseAdmin) {
+      try {
+        await supabaseAdmin
+          .from('attendance_sessions')
+          .update({ is_active: false })
+          .eq('id', sessionId);
+      } catch (err) {
+        console.warn('Supabase session close error:', err);
+      }
+    }
 
     return NextResponse.json({
       success: true,
