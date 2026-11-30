@@ -36,6 +36,34 @@ type ImportedSubject = {
   included: boolean;
 };
 
+export function parseSemesterNumber(semester: string | number | undefined | null): number | null {
+  if (semester === undefined || semester === null) return null;
+  if (typeof semester === 'number') {
+    return Number.isFinite(semester) ? semester : null;
+  }
+  const s = String(semester).trim().toUpperCase();
+  if (!s) return null;
+
+  // Check Roman numerals (from longest / most specific to shortest)
+  if (/\bVIII\b/.test(s) || s.startsWith('VIII') || s.includes('VIII')) return 8;
+  if (/\bVII\b/.test(s) || s.startsWith('VII') || s.includes('VII')) return 7;
+  if (/\bVI\b/.test(s) || s.startsWith('VI') || s.includes('VI')) return 6;
+  if (/\bIV\b/.test(s) || s.startsWith('IV') || s.includes('IV')) return 4;
+  if (/\bV\b/.test(s) || s.startsWith('V') || s.includes('V')) return 5;
+  if (/\bIII\b/.test(s) || s.startsWith('III') || s.includes('III')) return 3;
+  if (/\bII\b/.test(s) || s.startsWith('II') || s.includes('II')) return 2;
+  if (/\bI\b/.test(s) || s.startsWith('I ') || s === 'I' || s.includes('I SEMESTER')) return 1;
+
+  // Extract digits if any
+  const match = s.match(/\d+/);
+  if (match) {
+    const num = parseInt(match[0], 10);
+    if (!isNaN(num) && num >= 1 && num <= 12) return num;
+  }
+
+  return null;
+}
+
 export default function ManagerSubjectsPage() {
   const { user } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
@@ -145,9 +173,32 @@ export default function ManagerSubjectsPage() {
         credits: Number(credits),
         assigned_faculty_id: assignedFacultyId || undefined,
       });
+
+      try {
+        await fetch('/api/db/mutate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update',
+            table: 'courses',
+            data: {
+              code: courseCode.toUpperCase(),
+              name: courseName,
+              department_id: deptId || null,
+              semester: Number(semesterInput),
+              credits: Number(credits),
+              assigned_faculty_id: assignedFacultyId || null,
+            },
+            id: editingCourse.id,
+          }),
+        });
+      } catch (err) {
+        console.error('Remote course update error:', err);
+      }
+
       setEditingCourse(null);
     } else {
-      db.addCourse(
+      const newCourse = db.addCourse(
         courseCode.toUpperCase(),
         courseName,
         deptId || undefined,
@@ -155,6 +206,29 @@ export default function ManagerSubjectsPage() {
         assignedFacultyId || undefined,
         Number(semesterInput)
       );
+
+      try {
+        await fetch('/api/db/mutate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'insert',
+            table: 'courses',
+            data: {
+              id: newCourse.id,
+              code: newCourse.code,
+              name: newCourse.name,
+              department_id: newCourse.department_id || null,
+              semester: newCourse.semester || 1,
+              credits: newCourse.credits || 3,
+              assigned_faculty_id: newCourse.assigned_faculty_id || null,
+            },
+          }),
+        });
+      } catch (err) {
+        console.error('Remote course insert error:', err);
+      }
+
       setShowAddModal(false);
     }
 
@@ -164,6 +238,19 @@ export default function ManagerSubjectsPage() {
   const handleDelete = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to delete subject "${name}"?`)) {
       db.deleteCourse(id);
+      try {
+        await fetch('/api/db/mutate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'delete',
+            table: 'courses',
+            id,
+          }),
+        });
+      } catch (err) {
+        console.error('Remote course delete error:', err);
+      }
       await loadData();
     }
   };
@@ -171,7 +258,25 @@ export default function ManagerSubjectsPage() {
   const handleQuickAssignTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assigningCourse) return;
-    db.assignFacultyToCourse(assigningCourse.id, quickTeacherId);
+
+    const teacherId = quickTeacherId || null;
+    db.assignFacultyToCourse(assigningCourse.id, teacherId || undefined);
+
+    try {
+      await fetch('/api/db/mutate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update',
+          table: 'courses',
+          data: { assigned_faculty_id: teacherId },
+          id: assigningCourse.id,
+        }),
+      });
+    } catch (err) {
+      console.error('Remote course assign faculty error:', err);
+    }
+
     setAssigningCourse(null);
     setQuickTeacherId('');
     await loadData();
@@ -269,11 +374,15 @@ export default function ManagerSubjectsPage() {
   };
 
   const filteredCourses = courses.filter(c => {
+    const assignedTeacher = facultyList.find(f => f.id === c.assigned_faculty_id);
+    const facultyName = c.assigned_faculty_name || assignedTeacher?.full_name || '';
+
     const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (c.assigned_faculty_name && c.assigned_faculty_name.toLowerCase().includes(searchQuery.toLowerCase()));
+      facultyName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDept = selectedDeptFilter === 'all' || c.department_id === selectedDeptFilter;
-    const matchesSemester = selectedSemesterFilter === 'all' || String(c.semester) === selectedSemesterFilter;
+    const semNum = parseSemesterNumber(c.semester);
+    const matchesSemester = selectedSemesterFilter === 'all' || semNum === parseInt(selectedSemesterFilter, 10);
     return matchesSearch && matchesDept && matchesSemester;
   });
 
@@ -505,25 +614,44 @@ export default function ManagerSubjectsPage() {
         </span>
         <button
           onClick={() => setSelectedSemesterFilter('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${selectedSemesterFilter === 'all'
+          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedSemesterFilter === 'all'
             ? 'bg-[#1e3a8a] text-white shadow-xs'
             : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
             }`}
         >
-          All (Sem 1 - 8)
-        </button>
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-          <button
-            key={sem}
-            onClick={() => setSelectedSemesterFilter(String(sem))}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${selectedSemesterFilter === String(sem)
-              ? 'bg-[#1e3a8a] text-white shadow-xs'
-              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+          <span>All Sem</span>
+          <span
+            className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedSemesterFilter === 'all'
+              ? 'bg-blue-800 text-white'
+              : 'bg-gray-100 text-gray-600'
               }`}
           >
-            Sem {sem}
-          </button>
-        ))}
+            {courses.length}
+          </span>
+        </button>
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
+          const semCount = courses.filter(c => parseSemesterNumber(c.semester) === sem).length;
+          return (
+            <button
+              key={sem}
+              onClick={() => setSelectedSemesterFilter(String(sem))}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedSemesterFilter === String(sem)
+                ? 'bg-[#1e3a8a] text-white shadow-xs'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                }`}
+            >
+              <span>Sem {sem}</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedSemesterFilter === String(sem)
+                  ? 'bg-blue-800 text-white'
+                  : 'bg-gray-100 text-gray-600'
+                  }`}
+              >
+                {semCount}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Courses Table */}
@@ -566,7 +694,10 @@ export default function ManagerSubjectsPage() {
               ) : (
                 filteredCourses.map((c) => {
                   const dept = departments.find(d => d.id === c.department_id);
-                  const isAssigned = !!c.assigned_faculty_name;
+                  const assignedTeacher = facultyList.find(f => f.id === c.assigned_faculty_id);
+                  const teacherName = c.assigned_faculty_name || assignedTeacher?.full_name;
+                  const isAssigned = Boolean(c.assigned_faculty_id && teacherName);
+                  const parsedSem = parseSemesterNumber(c.semester);
                   return (
                     <tr key={c.id} className="hover:bg-gray-50/80 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">
@@ -577,7 +708,7 @@ export default function ManagerSubjectsPage() {
                       </td>
                       <td className="py-3 px-4">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1e3a8a]">
-                          {dept?.code || 'CSE'} • Sem {c.semester || '-'}
+                          {dept?.code || 'CSE'} • Sem {parsedSem || c.semester || '-'}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center font-bold text-gray-700">
@@ -585,9 +716,19 @@ export default function ManagerSubjectsPage() {
                       </td>
                       <td className="py-3 px-4">
                         {isAssigned ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                            <span className="font-bold text-gray-900">{c.assigned_faculty_name}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                            <span className="font-bold text-gray-900 text-xs">{teacherName}</span>
+                            <button
+                              onClick={() => {
+                                setAssigningCourse(c);
+                                setQuickTeacherId(c.assigned_faculty_id || '');
+                              }}
+                              className="text-[10px] text-gray-400 hover:text-[#1e3a8a] underline ml-1"
+                              title="Change Assigned Faculty"
+                            >
+                              Change
+                            </button>
                           </div>
                         ) : (
                           <button
@@ -598,7 +739,7 @@ export default function ManagerSubjectsPage() {
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
                           >
                             <UserCheck className="w-3 h-3" />
-                            <span>Assign Teacher</span>
+                            <span>+ Assign Teacher</span>
                           </button>
                         )}
                       </td>
@@ -951,12 +1092,11 @@ export default function ManagerSubjectsPage() {
                   value={quickTeacherId}
                   onChange={(e) => setQuickTeacherId(e.target.value)}
                   className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
-                  required
                 >
-                  <option value="">-- Choose Instructor --</option>
+                  <option value="">-- No Teacher Assigned (Unassigned) --</option>
                   {facultyList.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.full_name} ({f.usn_faculty_id})
+                      {f.full_name} {f.usn_faculty_id ? `(${f.usn_faculty_id})` : ''}
                     </option>
                   ))}
                 </select>

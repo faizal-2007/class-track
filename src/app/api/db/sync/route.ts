@@ -64,12 +64,18 @@ export async function GET() {
       campus_id: p.campus_id || (p.avatar_url?.startsWith('campus_id:') ? p.avatar_url.replace('campus_id:', '') : (p.role === 'student' && p.usn_faculty_id ? `YEN-${p.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}` : undefined)),
     }));
 
+    const profileMap = new Map(profiles.map((p: any) => [p.id, p.full_name]));
+    const courses = (coursesRes.data || []).map((c: any) => ({
+      ...c,
+      assigned_faculty_name: c.assigned_faculty_name || (c.assigned_faculty_id ? profileMap.get(c.assigned_faculty_id) : undefined),
+    }));
+
     return NextResponse.json({
       success: true,
       configured: true,
       data: {
         departments: departmentsRes.data || [],
-        courses: coursesRes.data || [],
+        courses,
         sections: sectionsRes.data || [],
         profiles,
         programDocs,

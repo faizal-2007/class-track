@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { Department, Course, Section, CurriculumSettings, ProgramDocument } from '@/types';
+import { parseSemesterNumber } from '@/app/manager/subjects/page';
 import { 
   ArrowLeft, 
   Building2, 
@@ -572,7 +573,7 @@ export default function AdminDepartmentsPage() {
                       <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-[#1e3a8a]">
                         {c.code}
                       </span>
-                      <span className="text-[10px] text-gray-400 font-medium">{c.credits} Credits • Sem {c.semester || '-'}</span>
+                      <span className="text-[10px] text-gray-400 font-medium">{c.credits} Credits • Sem {parseSemesterNumber(c.semester) || c.semester || '-'}</span>
                     </div>
                     <p className="text-xs font-bold text-gray-900 mt-1">{c.name}</p>
                   </div>

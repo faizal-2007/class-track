@@ -128,7 +128,11 @@ class DataStore {
         }
 
         if (Array.isArray(d.courses)) {
-          this.courses = d.courses;
+          const profileMap = new Map((d.profiles || this.profiles).map((p: any) => [p.id, p.full_name]));
+          this.courses = d.courses.map((c: any) => ({
+            ...c,
+            assigned_faculty_name: c.assigned_faculty_name || (c.assigned_faculty_id ? profileMap.get(c.assigned_faculty_id) : undefined),
+          }));
           this.saveToStorage('courses', this.courses);
         }
 
@@ -493,7 +497,12 @@ class DataStore {
   getCourses() {
     return this.courses.map(c => {
       const dept = this.departments.find(d => d.id === c.department_id);
-      return { ...c, department_code: dept?.code };
+      const fac = c.assigned_faculty_id ? this.profiles.find(p => p.id === c.assigned_faculty_id) : undefined;
+      return {
+        ...c,
+        department_code: dept?.code,
+        assigned_faculty_name: c.assigned_faculty_name || fac?.full_name,
+      };
     });
   }
 
@@ -569,15 +578,15 @@ class DataStore {
     return false;
   }
 
-  assignFacultyToCourse(courseId: string, facultyId: string): Course | null {
+  assignFacultyToCourse(courseId: string, facultyId?: string | null): Course | null {
     const course = this.courses.find(c => c.id === courseId);
     if (!course) return null;
-    const fac = this.profiles.find(p => p.id === facultyId);
-    course.assigned_faculty_id = facultyId;
-    course.assigned_faculty_name = fac?.full_name;
+    const fac = facultyId ? this.profiles.find(p => p.id === facultyId) : null;
+    course.assigned_faculty_id = facultyId || undefined;
+    course.assigned_faculty_name = fac ? fac.full_name : undefined;
     this.saveToStorage('courses', this.courses);
 
-    this.dispatchMutation('update', 'courses', { assigned_faculty_id: facultyId }, courseId);
+    this.dispatchMutation('update', 'courses', { assigned_faculty_id: facultyId || null }, courseId);
     return course;
   }
 
