@@ -9,6 +9,7 @@ import {
   Search, 
   Upload, 
   CheckCircle, 
+  Check,
   Download, 
   Edit3, 
   X, 
@@ -87,6 +88,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
   const [importSummary, setImportSummary] = useState<string | null>(null);
 
   // Multi-select and Bulk Delete state
+  const [isEditMode, setIsEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -551,7 +553,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {selectedIds.length > 0 && (
+          {isEditMode && selectedIds.length > 0 && (
             <button
               onClick={handleBulkDelete}
               className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600 text-white font-extrabold text-xs hover:bg-red-700 transition-all shadow-md animate-in fade-in"
@@ -561,7 +563,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
             </button>
           )}
 
-          {students.length > 0 && (
+          {isEditMode && students.length > 0 && (
             <button
               onClick={handleDeleteAll}
               className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-extrabold text-xs transition-all shadow-xs"
@@ -690,6 +692,35 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
             >
               {sortDir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
             </button>
+
+            {/* Edit / Manage Mode Toggle while sorting */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditMode((prev) => {
+                  if (prev) setSelectedIds([]);
+                  return !prev;
+                });
+              }}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs ${
+                isEditMode
+                  ? 'bg-red-600 text-white border-red-700 hover:bg-red-700 ring-2 ring-red-200'
+                  : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-[#1e3a8a]'
+              }`}
+              title={isEditMode ? 'Exit edit mode and return to normal viewing' : 'Enable edit mode to select or delete students'}
+            >
+              {isEditMode ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Done Editing</span>
+                </>
+              ) : (
+                <>
+                  <Edit3 className="w-3.5 h-3.5 text-[#1e3a8a]" />
+                  <span>Edit / Delete Roster</span>
+                </>
+              )}
+            </button>
           </div>
 
           {/* Results count */}
@@ -750,60 +781,62 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         </div>
       )}
 
-      {/* Selection & Batch Actions Bar */}
-      <div className={`rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs transition-all border ${
-        selectedIds.length > 0
-          ? 'bg-red-50/95 border-2 border-red-300'
-          : 'bg-white border-[var(--border-grey)]'
-      }`}>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filteredStudents.length > 0 && selectedIds.length === filteredStudents.length}
-              onChange={handleToggleSelectAll}
-              className="w-4 h-4 rounded border-gray-300 text-[#1e3a8a] focus:ring-[#1e3a8a] cursor-pointer"
-            />
-            <span className="text-xs font-bold text-gray-900">
-              {selectedIds.length === filteredStudents.length && filteredStudents.length > 0
-                ? `All ${filteredStudents.length} Students Selected`
-                : selectedIds.length > 0
-                ? `${selectedIds.length} of ${filteredStudents.length} Students Selected`
-                : `Select All Students (${filteredStudents.length})`}
-            </span>
-          </label>
+      {/* Selection & Batch Actions Bar (Only visible when Edit / Delete mode is toggled) */}
+      {isEditMode && (
+        <div className={`rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs transition-all border ${
+          selectedIds.length > 0
+            ? 'bg-red-50/95 border-2 border-red-300'
+            : 'bg-white border-[var(--border-grey)]'
+        }`}>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={filteredStudents.length > 0 && selectedIds.length === filteredStudents.length}
+                onChange={handleToggleSelectAll}
+                className="w-4 h-4 rounded border-gray-300 text-[#1e3a8a] focus:ring-[#1e3a8a] cursor-pointer"
+              />
+              <span className="text-xs font-bold text-gray-900">
+                {selectedIds.length === filteredStudents.length && filteredStudents.length > 0
+                  ? `All ${filteredStudents.length} Students Selected`
+                  : selectedIds.length > 0
+                  ? `${selectedIds.length} of ${filteredStudents.length} Students Selected`
+                  : `Select All Students (${filteredStudents.length})`}
+              </span>
+            </label>
 
-          {selectedIds.length > 0 && (
-            <button
-              onClick={handleClearSelection}
-              className="text-xs font-semibold text-gray-500 hover:text-gray-900 underline"
-            >
-              Clear Selection
-            </button>
-          )}
-        </div>
+            {selectedIds.length > 0 && (
+              <button
+                onClick={handleClearSelection}
+                className="text-xs font-semibold text-gray-500 hover:text-gray-900 underline"
+              >
+                Clear Selection
+              </button>
+            )}
+          </div>
 
-        <div className="flex items-center gap-2">
-          {selectedIds.length > 0 ? (
-            <button
-              onClick={handleBulkDelete}
-              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Delete Selected Students ({selectedIds.length})</span>
-            </button>
-          ) : (
-            <button
-              onClick={handleDeleteAll}
-              className="px-4 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-extrabold flex items-center gap-1.5 transition-colors shadow-xs"
-              title="Delete all students matching current view"
-            >
-              <Trash2 className="w-4 h-4 text-red-600" />
-              <span>Delete All Students ({filteredStudents.length})</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {selectedIds.length > 0 ? (
+              <button
+                onClick={handleBulkDelete}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete Selected Students ({selectedIds.length})</span>
+              </button>
+            ) : (
+              <button
+                onClick={handleDeleteAll}
+                className="px-4 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-extrabold flex items-center gap-1.5 transition-colors shadow-xs"
+                title="Delete all students matching current view"
+              >
+                <Trash2 className="w-4 h-4 text-red-600" />
+                <span>Delete All Students ({filteredStudents.length})</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Student List Table */}
       <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
@@ -811,18 +844,20 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-3 text-center w-14 select-none">
-                  <div className="flex items-center justify-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={filteredStudents.length > 0 && selectedIds.length === filteredStudents.length}
-                      onChange={handleToggleSelectAll}
-                      className="rounded border-gray-300 text-[#1e3a8a] focus:ring-[#1e3a8a] w-4 h-4 cursor-pointer"
-                      title={selectedIds.length === filteredStudents.length ? 'Deselect all' : 'Select all filtered students'}
-                    />
-                    <span className="text-[10px] font-bold text-gray-500 uppercase">All</span>
-                  </div>
-                </th>
+                {isEditMode && (
+                  <th className="py-3 px-3 text-center w-14 select-none">
+                    <div className="flex items-center justify-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={filteredStudents.length > 0 && selectedIds.length === filteredStudents.length}
+                        onChange={handleToggleSelectAll}
+                        className="rounded border-gray-300 text-[#1e3a8a] focus:ring-[#1e3a8a] w-4 h-4 cursor-pointer"
+                        title={selectedIds.length === filteredStudents.length ? 'Deselect all' : 'Select all filtered students'}
+                      />
+                      <span className="text-[10px] font-bold text-gray-500 uppercase">All</span>
+                    </div>
+                  </th>
+                )}
                 <th
                   className="py-3 px-4 cursor-pointer hover:text-[#1e3a8a] select-none whitespace-nowrap"
                   onClick={() => toggleSort('usn_faculty_id')}
@@ -868,7 +903,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
             <tbody className="divide-y divide-gray-100">
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-gray-400">
+                  <td colSpan={isEditMode ? 9 : 8} className="py-8 text-center text-gray-400">
                     No student records matching current filters. Click &quot;Add New Student&quot; or &quot;Bulk Import via CSV&quot; above to enroll students.
                   </td>
                 </tr>
@@ -889,16 +924,18 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                   const secDisplay = s.section_name || 'Section A';
 
                   return (
-                    <tr key={s.id} className={`transition-colors ${isSelected ? 'bg-red-50/60 hover:bg-red-50/80' : 'hover:bg-blue-50/20'}`}>
-                      <td className="py-3 px-3 text-center w-14">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleSelect(s.id)}
-                          className="rounded border-gray-300 text-red-600 focus:ring-red-500 w-4 h-4 cursor-pointer"
-                          title={`Select ${s.full_name}`}
-                        />
-                      </td>
+                    <tr key={s.id} className={`transition-colors ${isEditMode && isSelected ? 'bg-red-50/60 hover:bg-red-50/80' : 'hover:bg-blue-50/20'}`}>
+                      {isEditMode && (
+                        <td className="py-3 px-3 text-center w-14">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleSelect(s.id)}
+                            className="rounded border-gray-300 text-red-600 focus:ring-red-500 w-4 h-4 cursor-pointer"
+                            title={`Select ${s.full_name}`}
+                          />
+                        </td>
+                      )}
                       <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">
                         {s.usn_faculty_id || 'N/A'}
                       </td>
@@ -942,15 +979,17 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>Edit</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteStudent(s.id, s.full_name)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors border border-transparent hover:border-red-200"
-                            title="Delete student"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Delete</span>
-                          </button>
+                          {isEditMode && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStudent(s.id, s.full_name)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors border border-transparent hover:border-red-200"
+                              title="Delete student"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Delete</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
