@@ -59,10 +59,28 @@ export async function GET() {
       };
     });
 
-    const profiles = (profilesRes.data || []).map((p: any) => ({
-      ...p,
-      campus_id: p.campus_id || (p.avatar_url?.startsWith('campus_id:') ? p.avatar_url.replace('campus_id:', '') : (p.role === 'student' && p.usn_faculty_id ? `YEN-${p.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}` : undefined)),
-    }));
+    const profiles = (profilesRes.data || []).map((p: any) => {
+      let meta: any = {};
+      if (p.avatar_url?.startsWith('meta:')) {
+        try { meta = JSON.parse(p.avatar_url.replace('meta:', '')); } catch {}
+      } else if (p.avatar_url?.startsWith('campus_id:')) {
+        meta.campus_id = p.avatar_url.replace('campus_id:', '');
+      } else if (p.avatar_url?.startsWith('dept_ids:')) {
+        try { meta.department_ids = JSON.parse(p.avatar_url.replace('dept_ids:', '')); } catch {}
+      }
+
+      const campusId = p.campus_id || meta.campus_id || (p.role === 'student' && p.usn_faculty_id ? `YEN-${p.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}` : undefined);
+
+      return {
+        ...p,
+        campus_id: campusId,
+        department_ids: p.department_ids || meta.department_ids,
+        year: p.year || meta.year,
+        semester: p.semester || meta.semester,
+        section_id: p.section_id || meta.section_id,
+        section_name: p.section_name || meta.section_name,
+      };
+    });
 
     const profileMap = new Map(profiles.map((p: any) => [p.id, p.full_name]));
     const courses = (coursesRes.data || []).map((c: any) => ({

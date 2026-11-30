@@ -148,16 +148,31 @@ class DataStore {
 
           const merged: Profile[] = d.profiles.map((p: Profile) => {
             const existing = existingMap.get(p.id) || this.profiles.find(ep => ep.email.toLowerCase() === p.email.toLowerCase());
-            let deptIds = p.department_ids;
-            if (!deptIds && p.avatar_url && p.avatar_url.startsWith('dept_ids:')) {
-              try {
-                deptIds = JSON.parse(p.avatar_url.replace('dept_ids:', ''));
-              } catch {}
+            let meta: any = {};
+            if (p.avatar_url && p.avatar_url.startsWith('meta:')) {
+              try { meta = JSON.parse(p.avatar_url.replace('meta:', '')); } catch {}
+            } else if (p.avatar_url && p.avatar_url.startsWith('campus_id:')) {
+              meta.campus_id = p.avatar_url.replace('campus_id:', '');
+            } else if (p.avatar_url && p.avatar_url.startsWith('dept_ids:')) {
+              try { meta.department_ids = JSON.parse(p.avatar_url.replace('dept_ids:', '')); } catch {}
             }
+
+            const deptIds = p.department_ids || meta.department_ids || existing?.department_ids;
+            const campusId = p.campus_id || meta.campus_id || existing?.campus_id || (p.role === 'student' && p.usn_faculty_id ? `YEN-${p.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}` : undefined);
+            const year = p.year || meta.year || existing?.year;
+            const semester = p.semester || meta.semester || existing?.semester;
+            const section_id = p.section_id || meta.section_id || existing?.section_id;
+            const section_name = p.section_name || meta.section_name || existing?.section_name;
+
             return {
               ...p,
+              campus_id: campusId,
+              year,
+              semester,
+              section_id,
+              section_name,
               password: existing?.password || p.usn_faculty_id || 'Yenepoya@2025',
-              department_ids: deptIds || existing?.department_ids,
+              department_ids: deptIds,
             };
           });
 
@@ -354,9 +369,27 @@ class DataStore {
     if (updates.usn_faculty_id !== undefined) dbUpdates.usn_faculty_id = updates.usn_faculty_id;
     if (updates.department_id !== undefined) dbUpdates.department_id = updates.department_id;
     if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
-    // Persist multi-department list as a JSON string in avatar_url if no dedicated column yet
-    if (updates.department_ids !== undefined) {
-      dbUpdates.avatar_url = `dept_ids:${JSON.stringify(updates.department_ids)}`;
+
+    // Persist student metadata (year, semester, section, campus_id) or faculty multi-departments
+    const current = this.profiles[index];
+    if (
+      updates.year !== undefined ||
+      updates.semester !== undefined ||
+      updates.section_name !== undefined ||
+      updates.section_id !== undefined ||
+      updates.campus_id !== undefined ||
+      updates.department_ids !== undefined
+    ) {
+      const meta = {
+        campus_id: current.campus_id || updates.campus_id,
+        year: current.year,
+        semester: current.semester,
+        section_id: current.section_id,
+        section_name: current.section_name,
+        department_ids: current.department_ids,
+      };
+      dbUpdates.avatar_url = `meta:${JSON.stringify(meta)}`;
+      this.profiles[index].avatar_url = dbUpdates.avatar_url;
     }
 
     if (Object.keys(dbUpdates).length > 0) {
@@ -395,7 +428,84 @@ class DataStore {
     };
   }
 
-  bulkAddStudents(students: Array<{ full_name: string; email?: string; usn_faculty_id: string; campus_id?: string; department_id?: string; phone?: string; section_id?: string }>) {
+  addStudent(stu: {
+    full_name: string;
+    email?: string;
+    usn_faculty_id: string;
+    campus_id?: string;
+    department_id?: string;
+    phone?: string;
+    year?: string;
+    semester?: number;
+    section_id?: string;
+    section_name?: string;
+  }): Profile {
+    const dept = stu.department_id ? this.departments.find(d => d.id === stu.department_id) : undefined;
+    const newId = generateUUID();
+    const generatedCampusId = stu.campus_id || `YEN-${stu.usn_faculty_id ? stu.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : newId.slice(0, 6).toUpperCase()}`;
+    const generatedEmail = stu.email || `${stu.usn_faculty_id ? stu.usn_faculty_id.toLowerCase().replace(/[^a-z0-9]/g, '') : stu.full_name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
+
+    const meta = {
+      campus_id: generatedCampusId,
+      year: stu.year || '1st Year',
+      semester: stu.semester || 1,
+      section_id: stu.section_id || undefined,
+      section_name: stu.section_name || undefined,
+    };
+    const avatarUrl = `meta:${JSON.stringify(meta)}`;
+
+    const newStu: Profile = {
+      id: newId,
+      full_name: stu.full_name,
+      email: generatedEmail,
+      role: 'student',
+      usn_faculty_id: stu.usn_faculty_id.toUpperCase(),
+      campus_id: generatedCampusId,
+      department_id: stu.department_id,
+      department_name: dept?.name || 'Computer Science & Engineering',
+      phone: stu.phone || '',
+      year: stu.year || '1st Year',
+      semester: stu.semester || 1,
+      section_id: stu.section_id,
+      section_name: stu.section_name,
+      avatar_url: avatarUrl,
+      password: stu.usn_faculty_id || 'Yenepoya@2025',
+      created_at: new Date().toISOString(),
+    };
+
+    this.profiles.push(newStu);
+    this.saveToStorage('profiles', this.profiles);
+
+    this.dispatchMutation('insert', 'profiles', {
+      id: newId,
+      email: newStu.email,
+      full_name: newStu.full_name,
+      role: 'student',
+      usn_faculty_id: newStu.usn_faculty_id,
+      department_id: newStu.department_id || null,
+      phone: newStu.phone || null,
+      avatar_url: avatarUrl,
+    });
+
+    if (stu.section_id) {
+      this.enrollStudent(newStu.id, stu.section_id);
+    }
+
+    return newStu;
+  }
+
+  bulkAddStudents(students: Array<{
+    full_name: string;
+    email?: string;
+    usn_faculty_id: string;
+    campus_id?: string;
+    department_id?: string;
+    phone?: string;
+    year?: string;
+    semester?: number;
+    section_id?: string;
+    section_name?: string;
+  }>) {
     const added: Profile[] = [];
     for (const stu of students) {
       if (this.profiles.some(p => (stu.email && p.email.toLowerCase() === stu.email.toLowerCase()) || (stu.usn_faculty_id && p.usn_faculty_id === stu.usn_faculty_id))) {
@@ -405,16 +515,31 @@ class DataStore {
       const newId = generateUUID();
       const generatedCampusId = stu.campus_id || `YEN-${stu.usn_faculty_id ? stu.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : newId.slice(0, 6).toUpperCase()}`;
       const generatedEmail = stu.email || `${stu.usn_faculty_id ? stu.usn_faculty_id.toLowerCase().replace(/[^a-z0-9]/g, '') : stu.full_name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
+
+      const meta = {
+        campus_id: generatedCampusId,
+        year: stu.year || '1st Year',
+        semester: stu.semester || 1,
+        section_id: stu.section_id || undefined,
+        section_name: stu.section_name || undefined,
+      };
+      const avatarUrl = `meta:${JSON.stringify(meta)}`;
+
       const newStu: Profile = {
         id: newId,
         full_name: stu.full_name,
         email: generatedEmail,
         role: 'student',
-        usn_faculty_id: stu.usn_faculty_id,
+        usn_faculty_id: stu.usn_faculty_id.toUpperCase(),
         campus_id: generatedCampusId,
         department_id: stu.department_id,
-        department_name: dept?.name,
+        department_name: dept?.name || 'Computer Science & Engineering',
         phone: stu.phone || '',
+        year: stu.year || '1st Year',
+        semester: stu.semester || 1,
+        section_id: stu.section_id,
+        section_name: stu.section_name,
+        avatar_url: avatarUrl,
         password: stu.usn_faculty_id || 'Yenepoya@2025',
         created_at: new Date().toISOString(),
       };
@@ -429,7 +554,7 @@ class DataStore {
         usn_faculty_id: newStu.usn_faculty_id,
         department_id: newStu.department_id || null,
         phone: newStu.phone || null,
-        avatar_url: `campus_id:${generatedCampusId}`,
+        avatar_url: avatarUrl,
       });
 
       if (stu.section_id) {

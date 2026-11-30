@@ -22,12 +22,20 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  SlidersHorizontal,
-  ChevronDown
+  Plus,
+  Layers,
+  Sparkles
 } from 'lucide-react';
 
 interface StudentManagerViewProps {
   portalRole: 'admin' | 'manager' | 'faculty';
+}
+
+function getYearFromSemester(sem: number): string {
+  if (sem <= 2) return '1st Year';
+  if (sem <= 4) return '2nd Year';
+  if (sem <= 6) return '3rd Year';
+  return '4th Year';
 }
 
 export default function StudentManagerView({ portalRole }: StudentManagerViewProps) {
@@ -36,14 +44,27 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
   const [sections, setSections] = useState<Section[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('all');
-  const [sortField, setSortField] = useState<'full_name' | 'usn_faculty_id' | 'campus_id' | 'department_name' | 'phone'>('full_name');
+  const [selectedSemesterFilter, setSelectedSemesterFilter] = useState('all');
+  const [selectedYearFilter, setSelectedYearFilter] = useState('all');
+  const [selectedSectionFilter, setSelectedSectionFilter] = useState('all');
+  const [sortField, setSortField] = useState<'full_name' | 'usn_faculty_id' | 'campus_id' | 'department_name' | 'phone' | 'semester'>('full_name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [showFilters, setShowFilters] = useState(false);
 
-  // CSV Bulk Import Modal
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [csvText, setCsvText] = useState('');
-  const [importSummary, setImportSummary] = useState<string | null>(null);
+  // Add Student Modal State
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [addName, setAddName] = useState('');
+  const [addUsn, setAddUsn] = useState('');
+  const [addCampusId, setAddCampusId] = useState('');
+  const [addEmail, setAddEmail] = useState('');
+  const [addPhone, setAddPhone] = useState('');
+  const [addDeptId, setAddDeptId] = useState('');
+  const [addYear, setAddYear] = useState('2nd Year');
+  const [addSemester, setAddSemester] = useState(3);
+  const [addSection, setAddSection] = useState('Section A');
+  const [addCustomSection, setAddCustomSection] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addSuccess, setAddSuccess] = useState<string | null>(null);
+  const [isSubmittingAdd, setIsSubmittingAdd] = useState(false);
 
   // Edit Student Modal state
   const [editingStudent, setEditingStudent] = useState<Profile | null>(null);
@@ -53,13 +74,26 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editDeptId, setEditDeptId] = useState('');
+  const [editYear, setEditYear] = useState('2nd Year');
+  const [editSemester, setEditSemester] = useState(3);
+  const [editSection, setEditSection] = useState('Section A');
+  const [editCustomSection, setEditCustomSection] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
+  // CSV Bulk Import Modal
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [importSummary, setImportSummary] = useState<string | null>(null);
+
   const refreshData = () => {
     setStudents(db.getProfiles().filter((p) => p.role === 'student'));
-    setDepartments(db.getDepartments());
+    const depts = db.getDepartments();
+    setDepartments(depts);
     setSections(db.getSections());
+    if (depts.length > 0 && !addDeptId) {
+      setAddDeptId(depts[0].id);
+    }
   };
 
   useEffect(() => {
@@ -67,6 +101,77 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
     window.addEventListener('classtrack_data_synced', refreshData);
     return () => window.removeEventListener('classtrack_data_synced', refreshData);
   }, []);
+
+  // Handle USN change in Add form to auto-derive campus ID & email
+  const handleAddUsnChange = (val: string) => {
+    const usn = val.toUpperCase();
+    setAddUsn(usn);
+    const clean = usn.replace(/[^A-Z0-9]/g, '');
+    if (!addCampusId || addCampusId.startsWith('YEN-')) {
+      setAddCampusId(clean ? `YEN-${clean.slice(-6)}` : '');
+    }
+    if (!addEmail || addEmail.endsWith('@yenepoya.edu.in')) {
+      setAddEmail(clean ? `${clean.toLowerCase()}@yenepoya.edu.in` : '');
+    }
+  };
+
+  const handleOpenAdd = () => {
+    setAddName('');
+    setAddUsn('');
+    setAddCampusId('');
+    setAddEmail('');
+    setAddPhone('');
+    setAddDeptId(departments[0]?.id || '');
+    setAddSemester(3);
+    setAddYear(getYearFromSemester(3));
+    setAddSection('Section A');
+    setAddCustomSection('');
+    setAddError(null);
+    setAddSuccess(null);
+    setShowAddModal(true);
+  };
+
+  const handleAddStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addName.trim() || !addUsn.trim()) {
+      setAddError('Student Full Name and USN are mandatory.');
+      return;
+    }
+
+    setAddError(null);
+    setIsSubmittingAdd(true);
+
+    try {
+      const finalSection = addSection === '__custom__' ? addCustomSection.trim() : (addSection === '__none__' ? '' : addSection);
+      const matchedSection = sections.find(
+        (s) => s.name.toLowerCase() === finalSection.toLowerCase() && s.semester === addSemester
+      );
+
+      const newStudent = db.addStudent({
+        full_name: addName.trim(),
+        usn_faculty_id: addUsn.trim().toUpperCase(),
+        campus_id: addCampusId.trim().toUpperCase() || undefined,
+        email: addEmail.trim().toLowerCase() || undefined,
+        phone: addPhone.trim() || undefined,
+        department_id: addDeptId || departments[0]?.id,
+        year: addYear,
+        semester: addSemester,
+        section_name: finalSection || undefined,
+        section_id: matchedSection?.id,
+      });
+
+      setAddSuccess(`Student ${newStudent.full_name} (${newStudent.usn_faculty_id}) enrolled successfully!`);
+      refreshData();
+      setTimeout(() => {
+        setShowAddModal(false);
+        setAddSuccess(null);
+      }, 700);
+    } catch (err: any) {
+      setAddError(err?.message || 'Failed to enroll student.');
+    } finally {
+      setIsSubmittingAdd(false);
+    }
+  };
 
   const handleOpenEdit = (student: Profile) => {
     setEditingStudent(student);
@@ -79,6 +184,24 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
     setEditEmail(student.email);
     setEditPhone(student.phone || '');
     setEditDeptId(student.department_id || (departments[0]?.id || ''));
+
+    const sem = student.semester || 3;
+    setEditSemester(sem);
+    setEditYear(student.year || getYearFromSemester(sem));
+    
+    const standardSections = ['Section A', 'Section B', 'Section C', 'Section D'];
+    const currentSec = student.section_name || '';
+    if (!currentSec) {
+      setEditSection('__none__');
+      setEditCustomSection('');
+    } else if (standardSections.includes(currentSec) || sections.some(s => s.name === currentSec)) {
+      setEditSection(currentSec);
+      setEditCustomSection('');
+    } else {
+      setEditSection('__custom__');
+      setEditCustomSection(currentSec);
+    }
+
     setModalError(null);
     setModalSuccess(null);
   };
@@ -93,6 +216,11 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
     }
 
     const dept = departments.find((d) => d.id === editDeptId);
+    const finalSection = editSection === '__custom__' ? editCustomSection.trim() : (editSection === '__none__' ? '' : editSection);
+    const matchedSection = sections.find(
+      (s) => s.name.toLowerCase() === finalSection.toLowerCase() && s.semester === editSemester
+    );
+
     const updated = db.updateProfile(editingStudent.id, {
       full_name: editName.trim(),
       usn_faculty_id: editUsn.trim().toUpperCase(),
@@ -101,6 +229,10 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
       phone: editPhone.trim(),
       department_id: editDeptId || undefined,
       department_name: dept?.name || 'Computer Science & Engineering',
+      year: editYear,
+      semester: editSemester,
+      section_name: finalSection || undefined,
+      section_id: matchedSection?.id,
     });
 
     if (updated) {
@@ -135,11 +267,13 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
       campus_id?: string;
       department_id?: string;
       phone?: string;
+      year?: string;
+      semester?: number;
       section_id?: string;
+      section_name?: string;
     }> = [];
 
     const defaultDept = departments[0]?.id;
-    const defaultSection = sections[0]?.id;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
@@ -156,9 +290,31 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
       let name = '';
       let phone = '';
       let deptNameOrCode = '';
+      let year = '';
+      let semester = 3;
+      let sectionName = 'Section A';
       let email = '';
 
-      if (parts.length >= 5) {
+      if (parts.length >= 8) {
+        usn = parts[0];
+        campusId = parts[1];
+        name = parts[2];
+        phone = parts[3];
+        deptNameOrCode = parts[4];
+        year = parts[5];
+        const parsedSem = parseInt(parts[6].replace(/[^0-9]/g, ''), 10);
+        if (!isNaN(parsedSem)) semester = parsedSem;
+        sectionName = parts[7];
+      } else if (parts.length >= 7) {
+        usn = parts[0];
+        campusId = parts[1];
+        name = parts[2];
+        phone = parts[3];
+        deptNameOrCode = parts[4];
+        year = parts[5];
+        const parsedSem = parseInt(parts[6].replace(/[^0-9]/g, ''), 10);
+        if (!isNaN(parsedSem)) semester = parsedSem;
+      } else if (parts.length >= 5) {
         usn = parts[0];
         campusId = parts[1];
         name = parts[2];
@@ -192,12 +348,17 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         if (matched) deptId = matched.id;
       }
 
+      if (!year) year = getYearFromSemester(semester);
       if (!campusId && usn) {
         campusId = `YEN-${usn.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}`;
       }
       if (!email) {
         email = `${usn ? usn.toLowerCase().replace(/[^a-z0-9]/g, '') : name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
       }
+
+      const matchedSection = sections.find(
+        (s) => s.name.toLowerCase() === sectionName.toLowerCase() && s.semester === semester
+      );
 
       parsedStudents.push({
         full_name: name || usn,
@@ -206,20 +367,23 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         email,
         phone,
         department_id: deptId,
-        section_id: defaultSection,
+        year,
+        semester,
+        section_name: sectionName,
+        section_id: matchedSection?.id,
       });
     }
 
     const added = db.bulkAddStudents(parsedStudents);
     refreshData();
-    setImportSummary(`Successfully processed and enrolled ${added.length} students into the database.`);
+    setImportSummary(`Successfully enrolled ${added.length} students with academic year, semester, and section records.`);
     setCsvText('');
   };
 
-  const sampleCsvTemplate = `USN,Campus ID,Name,Phone number,Department
-4YE21CS099,YEN21CS099,Zaid Ahmed,+91 9845011111,CSE
-4YE21CS100,YEN21CS100,Mariam Khan,+91 9845022222,CSE
-4YE21CS101,YEN21CS101,Tanvi Shetty,+91 9845033333,AIML`;
+  const sampleCsvTemplate = `USN,Campus ID,Name,Phone number,Department,Year,Semester,Section
+4YE21CS099,YEN21CS099,Zaid Ahmed,+91 9845011111,CSE,2nd Year,3,Section A
+4YE21CS100,YEN21CS100,Mariam Khan,+91 9845022222,CSE,2nd Year,3,Section B
+4YE21CS101,YEN21CS101,Tanvi Shetty,+91 9845033333,AIML,1st Year,1,Section A`;
 
   const downloadSampleTemplate = () => {
     const blob = new Blob([sampleCsvTemplate], { type: 'text/csv' });
@@ -256,9 +420,15 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         (s.usn_faculty_id && s.usn_faculty_id.toLowerCase().includes(searchQuery.toLowerCase())) ||
         campusId.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (s.phone && s.phone.includes(searchQuery)) ||
-        s.email.toLowerCase().includes(searchQuery.toLowerCase());
+        s.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (s.section_name && s.section_name.toLowerCase().includes(searchQuery.toLowerCase()));
+
       const matchesDept = selectedDept === 'all' || s.department_id === selectedDept;
-      return matchesSearch && matchesDept;
+      const matchesSem = selectedSemesterFilter === 'all' || (s.semester !== undefined && String(s.semester) === selectedSemesterFilter);
+      const matchesYear = selectedYearFilter === 'all' || s.year === selectedYearFilter;
+      const matchesSec = selectedSectionFilter === 'all' || s.section_name === selectedSectionFilter;
+
+      return matchesSearch && matchesDept && matchesSem && matchesYear && matchesSec;
     })
     .sort((a, b) => {
       let aVal = '';
@@ -271,6 +441,11 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
       }
       else if (sortField === 'department_name') { aVal = a.department_name || ''; bVal = b.department_name || ''; }
       else if (sortField === 'phone') { aVal = a.phone || ''; bVal = b.phone || ''; }
+      else if (sortField === 'semester') {
+        const aSem = a.semester || 0;
+        const bSem = b.semester || 0;
+        return sortDir === 'asc' ? aSem - bSem : bSem - aSem;
+      }
       const cmp = aVal.localeCompare(bVal, undefined, { numeric: true });
       return sortDir === 'asc' ? cmp : -cmp;
     });
@@ -296,54 +471,106 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
             <span>{backLink.label}</span>
           </Link>
           <h1 className="text-2xl font-black text-[#1e3a8a] tracking-tight flex items-center gap-2">
-            <span>Student Roster &amp; Information</span>
+            <span>Student Roster &amp; Cohort Information</span>
             <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1e3a8a]">
               {portalRole === 'admin' ? 'Dean & HOD Authority' : portalRole === 'manager' ? 'Program Manager' : 'Faculty Access'}
             </span>
           </h1>
           <p className="text-xs text-gray-500">
-            View and edit student information (USN, Campus ID, Full Name, Phone number, and Department).
+            Enroll students with Year, Semester, and Section allocations across Computer Science &amp; Allied Engineering programs.
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setShowImportModal(true);
-            setImportSummary(null);
-          }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md"
-        >
-          <Upload className="w-4 h-4" />
-          <span>Bulk Import via CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1e3a8a] text-white font-extrabold text-xs hover:bg-blue-900 transition-all shadow-md"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Student</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setShowImportModal(true);
+              setImportSummary(null);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#92d40e] text-black font-extrabold text-xs hover:bg-[#85c20c] transition-all shadow-md"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Bulk Import via CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter, Sort and Search bar */}
-      <div className="bg-white rounded-xl border border-[var(--border-grey)] shadow-xs">
-        {/* Main row */}
-        <div className="p-3 flex flex-col sm:flex-row gap-3 items-center">
+      <div className="bg-white rounded-xl border border-[var(--border-grey)] shadow-xs p-3 space-y-2.5">
+        <div className="flex flex-col sm:flex-row gap-2.5 items-center">
           {/* Search */}
-          <div className="relative flex-1 min-w-0">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
             <input
               type="text"
-              placeholder="Search by USN, Campus ID, name, phone or email…"
+              placeholder="Search by USN, Campus ID, name, section or phone…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-hidden focus:border-[#1e3a8a]"
             />
           </div>
 
-          {/* Department quick filter */}
+          {/* Department filter */}
           <select
             value={selectedDept}
             onChange={(e) => setSelectedDept(e.target.value)}
-            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden min-w-[160px]"
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden w-full sm:w-auto min-w-[140px]"
           >
             <option value="all">All Departments</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>{d.code} – {d.name}</option>
             ))}
+          </select>
+
+          {/* Semester quick filter */}
+          <select
+            value={selectedSemesterFilter}
+            onChange={(e) => setSelectedSemesterFilter(e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden w-full sm:w-auto"
+          >
+            <option value="all">All Semesters</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+              <option key={s} value={String(s)}>Sem {s}</option>
+            ))}
+          </select>
+
+          {/* Year filter */}
+          <select
+            value={selectedYearFilter}
+            onChange={(e) => setSelectedYearFilter(e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden w-full sm:w-auto"
+          >
+            <option value="all">All Years</option>
+            <option value="1st Year">1st Year</option>
+            <option value="2nd Year">2nd Year</option>
+            <option value="3rd Year">3rd Year</option>
+            <option value="4th Year">4th Year</option>
+          </select>
+
+          {/* Section filter */}
+          <select
+            value={selectedSectionFilter}
+            onChange={(e) => setSelectedSectionFilter(e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden w-full sm:w-auto"
+          >
+            <option value="all">All Sections</option>
+            <option value="Section A">Section A</option>
+            <option value="Section B">Section B</option>
+            <option value="Section C">Section C</option>
+            <option value="Section D">Section D</option>
+            {sections
+              .filter((sec) => !['section a', 'section b', 'section c', 'section d'].includes(sec.name.toLowerCase()))
+              .map((sec) => (
+                <option key={sec.id} value={sec.name}>{sec.name}</option>
+              ))}
           </select>
 
           {/* Sort quick-select */}
@@ -356,6 +583,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
             >
               <option value="full_name">Sort: Name</option>
               <option value="usn_faculty_id">Sort: USN</option>
+              <option value="semester">Sort: Semester</option>
               <option value="campus_id">Sort: Campus ID</option>
               <option value="department_name">Sort: Department</option>
               <option value="phone">Sort: Phone</option>
@@ -381,8 +609,8 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         </div>
 
         {/* Active filter chips */}
-        {(selectedDept !== 'all' || searchQuery || sortField !== 'full_name') && (
-          <div className="px-3 pb-2.5 flex flex-wrap gap-1.5">
+        {(selectedDept !== 'all' || selectedSemesterFilter !== 'all' || selectedYearFilter !== 'all' || selectedSectionFilter !== 'all' || searchQuery) && (
+          <div className="pt-1 flex flex-wrap gap-1.5">
             {searchQuery && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200 rounded-full px-2 py-0.5">
                 Search: &ldquo;{searchQuery}&rdquo;
@@ -395,10 +623,22 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                 <button onClick={() => setSelectedDept('all')} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
               </span>
             )}
-            {sortField !== 'full_name' && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-gray-100 text-gray-600 border border-gray-200 rounded-full px-2 py-0.5">
-                Sorted by: {sortField.replace('_', ' ')} ({sortDir})
-                <button onClick={() => { setSortField('full_name'); setSortDir('asc'); }} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
+            {selectedSemesterFilter !== 'all' && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">
+                Semester: {selectedSemesterFilter}
+                <button onClick={() => setSelectedSemesterFilter('all')} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
+              </span>
+            )}
+            {selectedYearFilter !== 'all' && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full px-2 py-0.5">
+                Year: {selectedYearFilter}
+                <button onClick={() => setSelectedYearFilter('all')} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
+              </span>
+            )}
+            {selectedSectionFilter !== 'all' && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full px-2 py-0.5">
+                Section: {selectedSectionFilter}
+                <button onClick={() => setSelectedSectionFilter('all')} className="ml-0.5 hover:text-red-500"><X className="w-3 h-3" /></button>
               </span>
             )}
           </div>
@@ -427,13 +667,22 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                   className="py-3 px-4 cursor-pointer hover:text-[#1e3a8a] select-none whitespace-nowrap"
                   onClick={() => toggleSort('full_name')}
                 >
-                  Name <SortIcon field="full_name" />
+                  Student Name <SortIcon field="full_name" />
+                </th>
+                <th
+                  className="py-3 px-4 cursor-pointer hover:text-[#1e3a8a] select-none whitespace-nowrap"
+                  onClick={() => toggleSort('semester')}
+                >
+                  Year &amp; Sem <SortIcon field="semester" />
+                </th>
+                <th className="py-3 px-4 select-none whitespace-nowrap">
+                  Section
                 </th>
                 <th
                   className="py-3 px-4 cursor-pointer hover:text-[#1e3a8a] select-none whitespace-nowrap"
                   onClick={() => toggleSort('phone')}
                 >
-                  Phone Number <SortIcon field="phone" />
+                  Phone <SortIcon field="phone" />
                 </th>
                 <th
                   className="py-3 px-4 cursor-pointer hover:text-[#1e3a8a] select-none whitespace-nowrap"
@@ -447,8 +696,8 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
             <tbody className="divide-y divide-gray-100">
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-gray-400">
-                    No student records found. Click &quot;Bulk Import via CSV&quot; above to enroll students.
+                  <td colSpan={8} className="py-8 text-center text-gray-400">
+                    No student records matching current filters. Click &quot;Add New Student&quot; or &quot;Bulk Import via CSV&quot; above to enroll students.
                   </td>
                 </tr>
               ) : (
@@ -461,6 +710,10 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                     departments.find((d) => d.id === s.department_id)?.code ||
                     departments.find((d) => d.id === s.department_id)?.name ||
                     'CSE';
+
+                  const semDisplay = s.semester ? `Sem ${s.semester}` : 'Sem 3';
+                  const yearDisplay = s.year || getYearFromSemester(s.semester || 3);
+                  const secDisplay = s.section_name || 'Section A';
 
                   return (
                     <tr key={s.id} className="hover:bg-blue-50/20 transition-colors">
@@ -476,11 +729,23 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                         <div className="font-bold text-gray-900">{s.full_name}</div>
                         <div className="text-[11px] text-gray-400">{s.email}</div>
                       </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1e3a8a] border border-blue-100">
+                          <span>{yearDisplay}</span>
+                          <span>•</span>
+                          <span>{semDisplay}</span>
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-100">
+                          {secDisplay}
+                        </span>
+                      </td>
                       <td className="py-3 px-4 text-gray-600 font-mono text-[11px]">
                         {s.phone || 'N/A'}
                       </td>
                       <td className="py-3 px-4">
-                        <span className="px-2.5 py-0.5 rounded bg-blue-50 text-[#1e3a8a] text-[10px] font-bold border border-blue-100">
+                        <span className="px-2.5 py-0.5 rounded bg-gray-50 text-gray-700 text-[10px] font-bold border border-gray-200">
                           {deptName}
                         </span>
                       </td>
@@ -504,10 +769,247 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         </div>
       </div>
 
+      {/* Add New Student Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-gray-200 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-blue-50 text-[#1e3a8a]">
+                  <GraduationCap className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Add New Student</h3>
+                  <p className="text-[11px] text-gray-500">
+                    Enroll a student with academic year, semester, and section records
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {addError && (
+              <div className="mt-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {addError}
+              </div>
+            )}
+
+            {addSuccess && (
+              <div className="mt-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+                {addSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleAddStudent} className="space-y-3.5 mt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Student Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Mohammed Faizan"
+                    value={addName}
+                    onChange={(e) => setAddName(e.target.value)}
+                    className="w-full text-xs p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  />
+                </div>
+
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    University Seat No. (USN) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 4YE21CS099"
+                    value={addUsn}
+                    onChange={(e) => handleAddUsnChange(e.target.value)}
+                    className="w-full text-xs font-mono font-bold p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] text-[#1e3a8a]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Campus ID
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Auto-generated e.g. YEN-21CS99"
+                    value={addCampusId}
+                    onChange={(e) => setAddCampusId(e.target.value.toUpperCase())}
+                    className="w-full text-xs font-mono p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="+91 98450..."
+                    value={addPhone}
+                    onChange={(e) => setAddPhone(e.target.value)}
+                    className="w-full text-xs font-mono p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Institutional Email (@yenepoya.edu.in)
+                </label>
+                <input
+                  type="email"
+                  placeholder="e.g. 4ye21cs099@yenepoya.edu.in"
+                  value={addEmail}
+                  onChange={(e) => setAddEmail(e.target.value)}
+                  className="w-full text-xs p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Department / Academic Program <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={addDeptId}
+                  onChange={(e) => setAddDeptId(e.target.value)}
+                  className="w-full text-xs p-2.5 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white"
+                >
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.code} - {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Year, Semester & Section Row */}
+              <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-100 space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#1e3a8a]">
+                  <Layers className="w-4 h-4" />
+                  <span>Academic Cohort, Semester &amp; Section</span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  {/* Semester */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Semester <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={addSemester}
+                      onChange={(e) => {
+                        const sem = Number(e.target.value);
+                        setAddSemester(sem);
+                        setAddYear(getYearFromSemester(sem));
+                      }}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                        <option key={s} value={s}>
+                          Semester {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Year */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Academic Year <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={addYear}
+                      onChange={(e) => setAddYear(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      <option value="1st Year">1st Year</option>
+                      <option value="2nd Year">2nd Year</option>
+                      <option value="3rd Year">3rd Year</option>
+                      <option value="4th Year">4th Year</option>
+                    </select>
+                  </div>
+
+                  {/* Section */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Section
+                    </label>
+                    <select
+                      value={addSection}
+                      onChange={(e) => setAddSection(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      <option value="Section A">Section A</option>
+                      <option value="Section B">Section B</option>
+                      <option value="Section C">Section C</option>
+                      <option value="Section D">Section D</option>
+                      {sections
+                        .filter((s) => !['section a', 'section b', 'section c', 'section d'].includes(s.name.toLowerCase()))
+                        .map((s) => (
+                          <option key={s.id} value={s.name}>{s.name}</option>
+                        ))}
+                      <option value="__none__">-- No Section / Common --</option>
+                      <option value="__custom__">+ Custom Section...</option>
+                    </select>
+                  </div>
+                </div>
+
+                {addSection === '__custom__' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Enter Custom Section Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Section E, Batch Alpha, etc."
+                      value={addCustomSection}
+                      onChange={(e) => setAddCustomSection(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingAdd}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-sm transition-all disabled:opacity-50"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{isSubmittingAdd ? 'Enrolling...' : 'Enroll Student'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Edit Student Modal */}
       {editingStudent && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-gray-200 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <span className="p-2 rounded-xl bg-blue-50 text-[#1e3a8a]">
@@ -515,7 +1017,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-gray-900">Edit Student Information</h3>
-                  <p className="text-[11px] text-gray-400">Update verified academic and contact records</p>
+                  <p className="text-[11px] text-gray-400">Update verified academic, cohort, and section records</p>
                 </div>
               </div>
               <button
@@ -625,6 +1127,95 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                 </div>
               </div>
 
+              {/* Year, Semester & Section Row in Edit */}
+              <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-100 space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#1e3a8a]">
+                  <Layers className="w-4 h-4" />
+                  <span>Academic Cohort, Semester &amp; Section</span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  {/* Semester */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Semester <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={editSemester}
+                      onChange={(e) => {
+                        const sem = Number(e.target.value);
+                        setEditSemester(sem);
+                        setEditYear(getYearFromSemester(sem));
+                      }}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                        <option key={s} value={s}>
+                          Semester {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Year */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Academic Year <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={editYear}
+                      onChange={(e) => setEditYear(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      <option value="1st Year">1st Year</option>
+                      <option value="2nd Year">2nd Year</option>
+                      <option value="3rd Year">3rd Year</option>
+                      <option value="4th Year">4th Year</option>
+                    </select>
+                  </div>
+
+                  {/* Section */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Section
+                    </label>
+                    <select
+                      value={editSection}
+                      onChange={(e) => setEditSection(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      <option value="Section A">Section A</option>
+                      <option value="Section B">Section B</option>
+                      <option value="Section C">Section C</option>
+                      <option value="Section D">Section D</option>
+                      {sections
+                        .filter((s) => !['section a', 'section b', 'section c', 'section d'].includes(s.name.toLowerCase()))
+                        .map((s) => (
+                          <option key={s.id} value={s.name}>{s.name}</option>
+                        ))}
+                      <option value="__none__">-- No Section / Common --</option>
+                      <option value="__custom__">+ Custom Section...</option>
+                    </select>
+                  </div>
+                </div>
+
+                {editSection === '__custom__' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Enter Custom Section Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Section E, Batch Alpha, etc."
+                      value={editCustomSection}
+                      onChange={(e) => setEditCustomSection(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                 <button
                   type="button"
@@ -672,7 +1263,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
               </button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
-              Paste comma-separated student rows (USN, Campus ID, Name, Phone number, Department) or upload a CSV file.
+              Paste comma-separated student rows (USN, Campus ID, Name, Phone number, Department, Year, Semester, Section).
             </p>
 
             {importSummary && (
@@ -688,7 +1279,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                 <textarea
                   rows={6}
                   required
-                  placeholder={`4YE21CS099, YEN21CS099, Zaid Ahmed, +91 9845011111, CSE\n4YE21CS100, YEN21CS100, Mariam Khan, +91 9845022222, CSE\n4YE21CS101, YEN21CS101, Tanvi Shetty, +91 9845033333, AIML`}
+                  placeholder={`4YE21CS099, YEN21CS099, Zaid Ahmed, +91 9845011111, CSE, 2nd Year, 3, Section A\n4YE21CS100, YEN21CS100, Mariam Khan, +91 9845022222, CSE, 2nd Year, 3, Section B\n4YE21CS101, YEN21CS101, Tanvi Shetty, +91 9845033333, AIML, 1st Year, 1, Section A`}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
                   className="w-full text-xs font-mono p-3 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"

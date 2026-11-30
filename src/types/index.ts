@@ -11,6 +11,11 @@ export interface Profile {
   department_name?: string;
   /** Multi-department teaching: list of department IDs the faculty is assigned to */
   department_ids?: string[];
+  /** Student academic cohort attributes */
+  year?: string;
+  semester?: number;
+  section_id?: string;
+  section_name?: string;
   phone?: string;
   password?: string;
   avatar_url?: string;
