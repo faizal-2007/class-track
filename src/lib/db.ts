@@ -26,7 +26,7 @@ import {
 import { parseSemesterNumber } from './semesterUtils';
 
 // Storage keys for browser persistence (Production Clean Store)
-const STORAGE_PREFIX = 'classtrack_prod_v7_';
+const STORAGE_PREFIX = 'classtrack_prod_v8_';
 
 function generateUUID(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -1619,7 +1619,7 @@ class DataStore {
 
     applicableCourses.forEach(c => {
       courseMap.set(c.id, {
-        total: 10,
+        total: 0,
         attended: 0,
         courseCode: c.code,
         courseName: c.name,
@@ -1639,6 +1639,28 @@ class DataStore {
           });
         }
         courseMap.get(course.id)!.total += 1;
+      }
+    });
+
+    // Also include all recorded attendance statuses (present/late/excused/absent) against the course's total conducted count
+    const allStudentCourseRecords = this.records.filter(r => r.student_id === studentId);
+    allStudentCourseRecords.forEach(rec => {
+      const cls = this.classes.find(c => c.id === rec.class_id);
+      let targetCourseId = '';
+      if (cls) {
+        const sec = this.sections.find(s => s.id === cls.section_id);
+        const course = this.courses.find(c => c.id === sec?.course_id);
+        if (course) targetCourseId = course.id;
+      }
+      if (!targetCourseId && rec.course_code) {
+        const found = this.courses.find(c => c.code === rec.course_code);
+        if (found) targetCourseId = found.id;
+      }
+      if (targetCourseId && courseMap.has(targetCourseId)) {
+        const entry = courseMap.get(targetCourseId)!;
+        if (!relevantClasses.some(c => c.id === rec.class_id)) {
+          entry.total += 1;
+        }
       }
     });
 
@@ -1665,28 +1687,28 @@ class DataStore {
     let totalClasses = 0;
     let attended = 0;
     const courseBreakdown = Array.from(courseMap.entries()).map(([courseId, data]) => {
-      const safeTotal = Math.max(1, data.total);
-      const pct = Math.min(100, Math.round((data.attended / safeTotal) * 100));
-      totalClasses += safeTotal;
+      const total = data.total;
+      const pct = total > 0 ? Math.min(100, Math.round((data.attended / total) * 100)) : 100;
+      totalClasses += total;
       attended += data.attended;
       return {
         courseId,
         courseCode: data.courseCode,
         courseName: data.courseName,
-        total: safeTotal,
+        total,
         attended: data.attended,
         percentage: pct,
-        isLow: pct < 75,
+        isLow: total > 0 && pct < 75,
       };
     });
 
     const overallPct = totalClasses > 0 ? Math.min(100, Math.round((attended / totalClasses) * 100)) : 100;
 
     return {
-      totalClasses: totalClasses || 10,
+      totalClasses,
       attended,
       percentage: overallPct,
-      isLowAttendance: overallPct < 75,
+      isLowAttendance: totalClasses > 0 && overallPct < 75,
       courseBreakdown,
     };
   }

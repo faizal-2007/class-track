@@ -10,7 +10,6 @@ import {
   AttendanceRecord,
   ProgramDocument 
 } from '@/types';
-import { buildRoadmapCourses } from './curriculumData';
 
 // Clean production state - empty departments ready for real creation
 export const INITIAL_DEPARTMENTS: Department[] = [];
@@ -49,43 +48,13 @@ export const INITIAL_PROFILES: Profile[] = [
     password: 'Proxima@pm2025',
     created_at: '2024-01-10T09:00:00Z',
   },
-  // 4. Demonstration Student
-  {
-    id: '77777777-7777-7777-7777-777777777001',
-    email: 'student.cse@yenepoya.edu.in',
-    full_name: 'Faizal Khan (Student)',
-    role: 'student',
-    usn_faculty_id: '4YE21CS099',
-    campus_id: 'YEN-CS001',
-    phone: '9845011111',
-    password: '9845011111',
-    semester: 3,
-    year: '2nd Year',
-    section_name: 'Section A',
-    created_at: '2024-01-10T09:00:00Z',
-  },
 ];
 
-// Clean production state - empty courses and academic calendar ready for real data input
+// Clean production state - empty collections ready for real data input
 export const INITIAL_COURSES: Course[] = [];
 export const INITIAL_SECTIONS: Section[] = [];
 export const INITIAL_ENROLLMENTS: Enrollment[] = [];
 export const INITIAL_CALENDAR: AcademicCalendarItem[] = [];
 export const INITIAL_CLASSES: ClassSession[] = [];
 export const INITIAL_ATTENDANCE_RECORDS: AttendanceRecord[] = [];
-
-// Official Program Structure Documents uploaded by Program Manager
-export const INITIAL_PROGRAM_DOCUMENTS: ProgramDocument[] = [
-  {
-    id: 'doc-prog-1',
-    title: 'B.Tech CSE & AIML Scheme of Teaching & Examinations (2025-26)',
-    program: 'ALL',
-    academic_year: '2025-26',
-    file_name: 'CSE_Program_Structure_25-26.pdf',
-    file_size: '235 KB',
-    file_url: '/documents/CSE_Program_Structure_25-26.pdf',
-    uploaded_by_name: 'Mr. Yashwin V Shettighar (Program Manager)',
-    uploaded_at: '2025-08-20T10:00:00Z',
-    description: 'Official 8-semester curriculum roadmap and course structures approved for Proxima EduTech cohorts.',
-  },
-];
+export const INITIAL_PROGRAM_DOCUMENTS: ProgramDocument[] = [];

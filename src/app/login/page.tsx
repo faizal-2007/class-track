@@ -10,7 +10,6 @@ import {
   EyeOff, 
   ArrowRight, 
   CheckCircle2, 
-  HelpCircle,
   X,
   KeyRound
 } from 'lucide-react';
@@ -25,7 +24,6 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
-  const [showSetupHint, setShowSetupHint] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,13 +40,6 @@ export default function LoginPage() {
       setError('An unexpected error occurred during login. Please try again.');
       setIsLoading(false);
     }
-  };
-
-  const setQuickCredentials = (identifier: string, pass: string, mode: 'student' | 'faculty') => {
-    setLoginRoleMode(mode);
-    setEmailOrUsn(identifier);
-    setPassword(pass);
-    setError('');
   };
 
   return (
@@ -208,48 +199,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* Institutional Setup Assistance Box */}
-          <div className="mt-6 pt-5 border-t border-gray-100">
-            <button
-              type="button"
-              onClick={() => setShowSetupHint(!showSetupHint)}
-              className="w-full text-left flex items-center justify-between text-xs text-gray-500 hover:text-gray-800 transition-colors p-2 rounded-lg bg-gray-50/70 border border-gray-100"
-            >
-              <div className="flex items-center gap-2">
-                <HelpCircle className="w-3.5 h-3.5 text-[#1e3a8a]" />
-                <span className="font-semibold text-gray-700">Initial Leadership Credentials &amp; Onboarding</span>
-              </div>
-              <span className="text-[10px] text-[#1e3a8a] font-bold">{showSetupHint ? 'Hide' : 'Show'}</span>
-            </button>
-
-            {showSetupHint && (
-              <div className="mt-2.5 p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-[11px] text-gray-600 space-y-2">
-                <p className="font-semibold text-[#1e3a8a]">Registered Institutional Accounts (@yenepoya.edu.in):</p>
-                <div className="space-y-1.5 font-mono text-[10px]">
-                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
-                    <div>• <strong>Teaching Faculty</strong>: <code className="text-blue-900">faculty.cse@yenepoya.edu.in</code></div>
-                    <button type="button" onClick={() => setQuickCredentials('faculty.cse@yenepoya.edu.in', 'Faculty@cse2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
-                  </div>
-                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
-                    <div>• <strong>Student (Campus ID Login)</strong>: <code className="text-blue-900">YEN-CS001</code> • Password: Phone (<code className="text-blue-900">9845011111</code>)</div>
-                    <button type="button" onClick={() => setQuickCredentials('YEN-CS001', '9845011111', 'student')} className="px-2 py-0.5 rounded bg-[#92d40e]/20 text-[#3b5e00] font-bold text-[9px] hover:bg-[#92d40e]/40">Quick Fill</button>
-                  </div>
-                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
-                    <div>• <strong>Program Manager</strong>: <code className="text-blue-900">yashwinvshettighar@yenepoya.edu.in</code></div>
-                    <button type="button" onClick={() => setQuickCredentials('yashwinvshettighar@yenepoya.edu.in', 'Proxima@pm2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
-                  </div>
-                  <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
-                    <div>• <strong>Executive Dean</strong>: <code className="text-blue-900">deanengg@yenepoya.edu.in</code></div>
-                    <button type="button" onClick={() => setQuickCredentials('deanengg@yenepoya.edu.in', 'Dean@yset2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
-                  </div>
-                </div>
-                <p className="text-[10px] text-gray-500 italic pt-1">
-                  Use Teaching Faculty to start an attendance session and QR display, and Student to scan and mark attendance.
-                </p>
-              </div>
-            )}
-          </div>
         </div>
 
       </div>
