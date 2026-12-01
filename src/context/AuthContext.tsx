@@ -160,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return { success: true };
         }
 
-        if (!data.requiresSupabaseAuth && data.configured !== false) {
+        if (!data.requiresSupabaseAuth && data.configured !== false && res.status !== 404) {
           return {
             success: false,
             error: data.error || 'Authentication failed. Please verify your credentials.',

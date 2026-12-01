@@ -39,16 +39,18 @@ export async function POST(req: NextRequest) {
       if (table === 'profiles' && data?.email) {
         // Ensure user exists in auth.users first to satisfy foreign key constraint profiles_id_fkey
         try {
+          const rawPass = String(data.password || data.usn_faculty_id || 'Yenepoya@2025');
+          const safeAuthPass = rawPass.length >= 6 ? rawPass : `${rawPass}000000`.slice(0, 8);
           const { data: newUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
             email: data.email,
-            password: data.password || data.usn_faculty_id || 'Yenepoya@2025',
+            password: safeAuthPass,
             email_confirm: true,
             user_metadata: { full_name: data.full_name, role: data.role },
           });
           if (newUser?.user) {
             data.id = newUser.user.id;
           } else if (authError) {
-            const { data: usersList } = await supabaseAdmin.auth.admin.listUsers();
+            const { data: usersList } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
             const existing = usersList?.users?.find(
               (u) => u.email?.toLowerCase() === data.email?.toLowerCase()
             );
@@ -59,13 +61,22 @@ export async function POST(req: NextRequest) {
         } catch (authErr) {
           console.warn('Auth user provisioning notice:', authErr);
         }
+        // Remove transient password field before inserting into public.profiles
+        if ('password' in data) {
+          delete data.password;
+        }
       }
 
       const { data: result, error } = await tableRef.insert(data).select();
       if (error) {
-        if (error.code === '23505') {
-          // Record already exists; update it instead
-          const { data: upResult, error: upError } = await tableRef.update(data).eq('email', data.email).select();
+        if (error.code === '23505' && data?.email) {
+          // Record already exists; update it instead (omit primary key id if updating by email)
+          const updateFields = { ...data };
+          delete updateFields.id;
+          const { data: upResult, error: upError } = await tableRef
+            .update(updateFields)
+            .eq('email', data.email)
+            .select();
           if (!upError) {
             return NextResponse.json({ success: true, data: upResult });
           }

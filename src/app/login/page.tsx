@@ -100,6 +100,8 @@ function LoginContent() {
     }
 
     setIsCheckingReset(true);
+    let serverErrorStatus = 0;
+    let serverErrorMsg = '';
     try {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
@@ -120,45 +122,84 @@ function LoginContent() {
         );
         return;
       }
-      if (data.configured !== false) {
-        setForgotError(data.error || 'Account or phone number verification failed.');
+      serverErrorStatus = res.status;
+      serverErrorMsg = data.error || '';
+      // If account exists remotely but phone failed (401/400), stop immediately
+      if (data.configured !== false && res.status !== 404) {
+        setForgotError(serverErrorMsg || 'Account or phone number verification failed.');
         setIsCheckingReset(false);
         return;
       }
     } catch {
-      // Fallback to local profile lookup if offline
+      // Fallback to local profile lookup if offline or server unreachable
     }
 
-    await db.syncWithDatabase().catch(() => {});
+    // Check browser local store (handles newly added / locally synced profiles like CSV imports not yet in Supabase)
     const cleanLower = clean.toLowerCase();
     const cleanUpper = clean.toUpperCase();
-    const localProfile = db.getProfiles().find((p) => {
-      if (forgotRoleMode === 'faculty') {
-        return p.role !== 'student' && p.email.toLowerCase() === cleanLower;
-      }
-      return (
-        p.role === 'student' &&
-        (p.email.toLowerCase() === cleanLower ||
-          (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
-          (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper))
-      );
-    });
+    const findLocal = () =>
+      db.getProfiles().find((p) => {
+        if (forgotRoleMode === 'faculty') {
+          return p.role !== 'student' && p.email.toLowerCase() === cleanLower;
+        }
+        return (
+          p.role === 'student' &&
+          (p.email.toLowerCase() === cleanLower ||
+            (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
+            (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper))
+        );
+      });
 
-    setIsCheckingReset(false);
+    let localProfile = findLocal();
+    if (!localProfile && serverErrorStatus !== 404) {
+      await db.syncWithDatabase().catch(() => {});
+      localProfile = findLocal();
+    }
+
     if (!localProfile) {
+      setIsCheckingReset(false);
       setForgotError(
-        forgotRoleMode === 'student'
-          ? 'No student account found matching that Campus ID or Email ID.'
-          : 'No faculty account found matching that Email ID.'
+        serverErrorMsg ||
+          (forgotRoleMode === 'student'
+            ? 'No student account found matching that Campus ID or Email ID.'
+            : 'No faculty account found matching that Email ID.')
       );
       return;
     }
 
     if (!doPhoneNumbersMatch(localProfile.phone, cleanPhone)) {
+      setIsCheckingReset(false);
       setForgotError('Phone number does not match the registered number for this account.');
       return;
     }
 
+    // Provision local profile into Supabase and retry signed reset lookup
+    await db.syncSingleProfileToRemote(localProfile);
+    try {
+      const retryRes = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'lookup',
+          identifier: clean,
+          phone: cleanPhone,
+          roleMode: forgotRoleMode,
+        }),
+      });
+      const retryData = await retryRes.json();
+      if (retryRes.ok && retryData.success && retryData.token) {
+        setShowForgotModal(false);
+        setIsCheckingReset(false);
+        router.push(
+          `/reset-password?token=${encodeURIComponent(retryData.token)}&mode=${forgotRoleMode}&identifier=${encodeURIComponent(clean)}`
+        );
+        return;
+      }
+    } catch {
+      // Proceed with local verified redirect fallback below
+    }
+
+    setIsCheckingReset(false);
     setShowForgotModal(false);
     router.push(
       `/reset-password?mode=${forgotRoleMode}&identifier=${encodeURIComponent(clean)}&verified=1`

@@ -112,6 +112,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
 
   useEffect(() => {
     refreshData();
+    void db.syncWithDatabase().then(refreshData).catch(() => {});
     window.addEventListener('classtrack_data_synced', refreshData);
     return () => window.removeEventListener('classtrack_data_synced', refreshData);
   }, []);

@@ -103,6 +103,8 @@ function ResetPasswordContent() {
     }
 
     setIsVerifying(true);
+    let serverErrorStatus = 0;
+    let serverErrorMsg = '';
     try {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
@@ -116,39 +118,62 @@ function ResetPasswordContent() {
         setIsVerifying(false);
         return;
       }
-      if (data.configured !== false) {
-        setError(data.error || 'Account or phone number verification failed.');
+      serverErrorStatus = res.status;
+      serverErrorMsg = data.error || '';
+      if (data.configured !== false && res.status !== 404) {
+        setError(serverErrorMsg || 'Account or phone number verification failed.');
         setIsVerifying(false);
         return;
       }
     } catch {
-      // Offline fallback below
+      // Offline / network fallback below
     }
 
-    await db.syncWithDatabase().catch(() => {});
     const cleanLower = clean.toLowerCase();
     const cleanUpper = clean.toUpperCase();
-    const localProfile = db.getProfiles().find((p) => {
-      if (roleMode === 'faculty') {
-        return p.role !== 'student' && p.email.toLowerCase() === cleanLower;
-      }
-      return (
-        p.role === 'student' &&
-        (p.email.toLowerCase() === cleanLower ||
-          (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
-          (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper))
-      );
-    });
+    const findLocal = () =>
+      db.getProfiles().find((p) => {
+        if (roleMode === 'faculty') {
+          return p.role !== 'student' && p.email.toLowerCase() === cleanLower;
+        }
+        return (
+          p.role === 'student' &&
+          (p.email.toLowerCase() === cleanLower ||
+            (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
+            (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper))
+        );
+      });
+
+    let localProfile = findLocal();
+    if (!localProfile && serverErrorStatus !== 404) {
+      await db.syncWithDatabase().catch(() => {});
+      localProfile = findLocal();
+    }
 
     if (!localProfile) {
       setError(
-        roleMode === 'student'
-          ? 'No student account found with this Campus ID or Email ID.'
-          : 'No faculty account found with this Email ID.'
+        serverErrorMsg ||
+          (roleMode === 'student'
+            ? 'No student account found with this Campus ID or Email ID.'
+            : 'No faculty account found with this Email ID.')
       );
     } else if (!doPhoneNumbersMatch(localProfile.phone, cleanPhone)) {
       setError('Phone number does not match the registered number for this account.');
     } else {
+      await db.syncSingleProfileToRemote(localProfile);
+      try {
+        const retryRes = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'lookup', identifier: clean, phone: cleanPhone, roleMode }),
+        });
+        const retryData = await retryRes.json();
+        if (retryRes.ok && retryData.success && retryData.token) {
+          setResetToken(retryData.token);
+        }
+      } catch {
+        // Continue with local verifiedAccount below
+      }
       setVerifiedAccount({
         id: localProfile.id,
         full_name: localProfile.full_name,
@@ -202,7 +227,7 @@ function ResetPasswordContent() {
           data.role === 'student'
             ? data.campus_id || data.email || resolvedId
             : data.email || resolvedId;
-      } else if (data.configured !== false) {
+      } else if (data.configured !== false && res.status !== 404) {
         setError(data.error || 'Could not update password. Please try again.');
         setIsSubmitting(false);
         return;

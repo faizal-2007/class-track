@@ -185,21 +185,17 @@ class DataStore {
           });
 
           // Retain any locally enlisted profiles that haven't landed on remote yet (excluding synthetic demo placeholders)
+          const missingLocals: Profile[] = [];
           for (const localP of this.profiles) {
             const isDemoPlaceholder = localP.id.startsWith('77777777-') || localP.id.startsWith('88888888-');
             if (!isDemoPlaceholder && !remoteIds.has(localP.id) && !remoteEmails.has(localP.email.toLowerCase())) {
               merged.push(localP);
-              // Proactively push to remote Supabase in background
-              this.dispatchMutation('insert', 'profiles', {
-                id: localP.id,
-                email: localP.email,
-                full_name: localP.full_name,
-                role: localP.role,
-                usn_faculty_id: localP.usn_faculty_id || null,
-                department_id: localP.department_id || null,
-                phone: localP.phone || null,
-              });
+              missingLocals.push(localP);
             }
+          }
+
+          if (missingLocals.length > 0) {
+            void this.backfillMissingProfilesToRemote(missingLocals);
           }
 
           this.profiles = merged;
@@ -476,13 +472,71 @@ class DataStore {
     return this.profiles[index];
   }
 
+  buildProfileAvatarMeta(p: Partial<Profile>): string | null {
+    if (p.avatar_url?.startsWith('meta:')) return p.avatar_url;
+    const meta: Record<string, any> = {};
+    if (p.campus_id) meta.campus_id = p.campus_id;
+    if (p.year) meta.year = p.year;
+    if (p.academic_year) meta.academic_year = p.academic_year;
+    if (p.semester !== undefined) meta.semester = p.semester;
+    if (p.section_id) meta.section_id = p.section_id;
+    if (p.section_name) meta.section_name = p.section_name;
+    if (p.department_ids) meta.department_ids = p.department_ids;
+    if (p.has_custom_password) meta.has_custom_password = true;
+    return Object.keys(meta).length > 0 ? `meta:${JSON.stringify(meta)}` : null;
+  }
+
+  async syncSingleProfileToRemote(localP: Profile): Promise<boolean> {
+    try {
+      const res = await fetch('/api/db/mutate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'insert',
+          table: 'profiles',
+          data: {
+            id: localP.id,
+            email: localP.email,
+            full_name: localP.full_name,
+            role: localP.role,
+            usn_faculty_id: localP.usn_faculty_id || null,
+            department_id: localP.department_id || null,
+            phone: localP.phone || null,
+            avatar_url: this.buildProfileAvatarMeta(localP),
+            password: localP.password || localP.usn_faculty_id || 'Yenepoya@2025',
+          },
+        }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  private async backfillMissingProfilesToRemote(missing: Profile[]) {
+    for (const localP of missing) {
+      await this.syncSingleProfileToRemote(localP);
+    }
+  }
+
   updateUserPassword(id: string, newPassword: string): Profile | null {
     const index = this.profiles.findIndex(p => p.id === id);
     if (index === -1) return null;
+    const current = this.profiles[index];
+    let meta: Record<string, any> = {};
+    if (current.avatar_url?.startsWith('meta:')) {
+      try { meta = JSON.parse(current.avatar_url.replace('meta:', '')); } catch {}
+    }
+    meta = {
+      ...meta,
+      ...(current.campus_id ? { campus_id: current.campus_id } : {}),
+      has_custom_password: true,
+    };
     this.profiles[index] = {
-      ...this.profiles[index],
+      ...current,
       password: newPassword,
       has_custom_password: true,
+      avatar_url: `meta:${JSON.stringify(meta)}`,
     };
     this.saveToStorage('profiles', this.profiles);
     return this.profiles[index];
@@ -657,22 +711,14 @@ class DataStore {
       this.profiles.push(newStu);
       added.push(newStu);
 
-      this.dispatchMutation('insert', 'profiles', {
-        id: newId,
-        email: newStu.email,
-        full_name: newStu.full_name,
-        role: 'student',
-        usn_faculty_id: newStu.usn_faculty_id,
-        department_id: newStu.department_id || null,
-        phone: newStu.phone || null,
-        avatar_url: avatarUrl,
-      });
-
       if (stu.section_id) {
         this.enrollStudent(newStu.id, stu.section_id);
       }
     }
     this.saveToStorage('profiles', this.profiles);
+    if (added.length > 0) {
+      void this.backfillMissingProfilesToRemote(added);
+    }
     return added;
   }
 
