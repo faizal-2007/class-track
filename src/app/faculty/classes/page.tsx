@@ -146,7 +146,7 @@ export default function FacultyClassesPage() {
                       {cls.section_name} • Topic: <em>{cls.topic || 'General Lecture Session'}</em>
                     </p>
 
-                    <div className="flex items-center gap-4 text-xs text-gray-500 pt-1">
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500 pt-1">
                       <span className="flex items-center gap-1 font-mono font-medium">
                         <Clock className="w-3.5 h-3.5 text-gray-400" />
                         {cls.start_time} - {cls.end_time}
@@ -155,12 +155,17 @@ export default function FacultyClassesPage() {
                         <MapPin className="w-3.5 h-3.5 text-gray-400" />
                         {cls.room}
                       </span>
-                      {cls.day_of_week !== undefined && (
-                        <span className="flex items-center gap-1 text-[11px] text-gray-400">
-                          <Calendar className="w-3 h-3 text-gray-400" />
-                          Every {dayNames[cls.day_of_week]}
-                        </span>
-                      )}
+                      <span className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                        <Calendar className="w-3 h-3 text-gray-400" />
+                        {cls.class_date
+                          ? new Date(`${cls.class_date}T00:00:00`).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : ''}
+                        {cls.day_of_week !== undefined ? ` • Every ${dayNames[cls.day_of_week]}` : ''}
+                      </span>
                     </div>
                   </div>
 

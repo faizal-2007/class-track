@@ -406,6 +406,9 @@ export default function StudentDashboard() {
                             {dayLabel && (
                               <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-blue-50 text-[#1e3a8a]">
                                 {dayLabel}
+                                {cls.class_date
+                                  ? ` • ${new Date(`${cls.class_date}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`
+                                  : ''}
                               </span>
                             )}
                             {liveSession && (
