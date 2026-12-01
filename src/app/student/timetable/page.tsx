@@ -10,6 +10,13 @@ import {
   ClassSession,
 } from '@/types';
 import WeeklyTimetableGrid, { formatShortDate } from '@/components/WeeklyTimetableGrid';
+import AcademicYearSemFilter from '@/components/AcademicYearSemFilter';
+import {
+  collectAcademicBatches,
+  getAcademicYearLevelFromSemester,
+  getSemestersForAcademicYearLevel,
+  getYearLabelFromLevel,
+} from '@/lib/semesterUtils';
 import {
   ArrowLeft,
   Calendar,
@@ -26,6 +33,12 @@ export default function StudentTimetablePage() {
   const [holidays, setHolidays] = useState<AcademicCalendarItem[]>([]);
   const [semesterBoundary, setSemesterBoundary] = useState<AcademicCalendarItem | null>(null);
   const [viewScope, setViewScope] = useState<'mine' | 'all'>('mine');
+  const [selectedYearLevel, setSelectedYearLevel] = useState<1 | 2 | 3 | 4>(() =>
+    getAcademicYearLevelFromSemester(user?.semester || 3)
+  );
+  const [selectedSemester, setSelectedSemester] = useState<number>(() => user?.semester || 3);
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>(() => user?.academic_year || 'all');
+  const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>(() => user?.section_name || 'all');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadData = useCallback(() => {
@@ -57,7 +70,31 @@ export default function StudentTimetablePage() {
     };
   }, [loadData, handleRefresh]);
 
-  const displayedClasses = viewScope === 'mine' ? myClasses : allClasses;
+  const batchOptions = collectAcademicBatches(
+    allClasses.map((c) => c.academic_year),
+    [user?.academic_year, db.getCurriculumSettings().academic_year]
+  );
+
+  const sectionOptions = Array.from(
+    new Set([
+      'Section A',
+      'Section B',
+      ...(user?.section_name ? [user.section_name] : []),
+      ...allClasses.map((c) => c.section_name).filter(Boolean) as string[],
+    ])
+  ).sort();
+
+  const matchesBrowseFilters = (c: ClassSession) => {
+    const matchSem = c.semester === selectedSemester;
+    const matchBatch = selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter;
+    const matchSec = selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter;
+    return matchSem && matchBatch && matchSec;
+  };
+
+  const displayedClasses = viewScope === 'mine' ? myClasses : allClasses.filter(matchesBrowseFilters);
+
+  const studentYearLabel =
+    user?.year || getYearLabelFromLevel(getAcademicYearLevelFromSemester(user?.semester || 1));
 
   return (
     <div className="space-y-6">
@@ -105,8 +142,11 @@ export default function StudentTimetablePage() {
           <CalendarRange className="w-4 h-4 text-[#1e3a8a]" />
           <span>
             {semesterBoundary
-              ? `${semesterBoundary.title}: ${semesterBoundary.start_date} to ${semesterBoundary.end_date}`
-              : `Semester ${user?.semester || 1}${user?.section_name ? ` • ${user.section_name}` : ''} Weekly Timetable`}
+              ? `${semesterBoundary.title} (${semesterBoundary.start_date} – ${semesterBoundary.end_date}) • `
+              : ''}
+            {studentYearLabel} • Sem {user?.semester || 1}
+            {user?.academic_year ? ` • Batch AY ${user.academic_year}` : ''}
+            {user?.section_name ? ` • ${user.section_name}` : ''}
           </span>
         </div>
 
@@ -131,10 +171,42 @@ export default function StudentTimetablePage() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            All Schedules ({allClasses.length})
+            Browse Year &amp; Section
           </button>
         </div>
       </div>
+
+      {viewScope === 'all' && (
+        <AcademicYearSemFilter
+          selectedYearLevel={selectedYearLevel}
+          selectedSemester={selectedSemester}
+          onSelectYearLevel={setSelectedYearLevel}
+          onSelectSemester={setSelectedSemester}
+          selectedBatch={selectedBatchFilter}
+          batchOptions={batchOptions}
+          onBatchChange={setSelectedBatchFilter}
+          selectedSection={selectedSectionFilter}
+          sectionOptions={sectionOptions}
+          onSectionChange={setSelectedSectionFilter}
+          getYearCount={(lvl) => {
+            const [s1, s2] = getSemestersForAcademicYearLevel(lvl);
+            return allClasses.filter(
+              (c) =>
+                (c.semester === s1 || c.semester === s2) &&
+                (selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter) &&
+                (selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter)
+            ).length;
+          }}
+          getSemCount={(sem) =>
+            allClasses.filter(
+              (c) =>
+                c.semester === sem &&
+                (selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter) &&
+                (selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter)
+            ).length
+          }
+        />
+      )}
 
       {/* Weekly Timetable Grid */}
       <WeeklyTimetableGrid

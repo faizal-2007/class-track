@@ -13,7 +13,15 @@ import {
   Profile,
   Section,
 } from '@/types';
-import { parseSemesterNumber } from '@/lib/semesterUtils';
+import {
+  ACADEMIC_YEAR_LEVELS,
+  collectAcademicBatches,
+  getAcademicYearLevelFromSemester,
+  getSemestersForAcademicYearLevel,
+  getYearLabelFromLevel,
+  parseSemesterNumber,
+} from '@/lib/semesterUtils';
+import AcademicYearSemFilter from '@/components/AcademicYearSemFilter';
 import WeeklyTimetableGrid, {
   DAYS_OF_WEEK,
   formatTimeShort,
@@ -56,15 +64,17 @@ export default function ManagerTimetablePage() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [semesterBoundary, setSemesterBoundary] = useState<AcademicCalendarItem | null>(null);
 
-  // Filters & Week navigation
-  const [selectedSemFilter, setSelectedSemFilter] = useState<string>('all');
+  // Filters & Week navigation (4 Academic Years × 2 Semesters each, + Batch AY & Section)
+  const [selectedYearLevel, setSelectedYearLevel] = useState<1 | 2 | 3 | 4>(2);
+  const [selectedSemester, setSelectedSemester] = useState<number>(3);
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('all');
   const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>('all');
-  const [selectedFacultyFilter, setSelectedFacultyFilter] = useState<string>('all');
   const [weekOffset, setWeekOffset] = useState<number>(0);
 
   // Create / Edit Slot Modal
   const [showSlotModal, setShowSlotModal] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassSession | null>(null);
+  const [slotAcademicYear, setSlotAcademicYear] = useState<string>('2025-26');
   const [slotSemester, setSlotSemester] = useState<number>(3);
   const [slotCourseId, setSlotCourseId] = useState('');
   const [slotSectionName, setSlotSectionName] = useState('Section A');
@@ -151,13 +161,20 @@ export default function ManagerTimetablePage() {
   const handleOpenAddSlot = (defaultDay: number = 1) => {
     setEditingClass(null);
     setSlotError('');
-    const initSem = selectedSemFilter !== 'all' ? parseInt(selectedSemFilter, 10) : 3;
+    const initSem = selectedSemester;
+    const initAy =
+      selectedBatchFilter !== 'all'
+        ? selectedBatchFilter
+        : db.getCurriculumSettings().academic_year || '2025-26';
     setSlotSemester(initSem);
+    setSlotAcademicYear(initAy);
 
     const semCourses = courses.filter(
-      (c) => parseSemesterNumber(c.semester, c.code) === initSem
+      (c) =>
+        parseSemesterNumber(c.semester, c.code) === initSem &&
+        (!c.academic_year || c.academic_year === initAy)
     );
-    const initialCourse = semCourses[0] || courses[0];
+    const initialCourse = semCourses[0];
     setSlotCourseId(initialCourse?.id || '');
     setSlotFacultyId(initialCourse?.assigned_faculty_id || facultyList[0]?.id || '');
     setSlotSectionName(selectedSectionFilter !== 'all' ? selectedSectionFilter : 'Section A');
@@ -179,6 +196,13 @@ export default function ManagerTimetablePage() {
     const sec = sections.find((s) => s.id === cls.section_id);
     const course = courses.find((c) => c.id === sec?.course_id);
     setSlotSemester(cls.semester || sec?.semester || 3);
+    setSlotAcademicYear(
+      cls.academic_year ||
+        sec?.academic_year ||
+        course?.academic_year ||
+        db.getCurriculumSettings().academic_year ||
+        '2025-26'
+    );
     setSlotCourseId(course?.id || '');
     setSlotSectionName(cls.section_name || sec?.name || 'Section A');
     setSlotFacultyId(cls.faculty_id);
@@ -221,13 +245,15 @@ export default function ManagerTimetablePage() {
       const targetCourse = courses.find((c) => c.id === slotCourseId);
       const effectiveSem = Number(slotSemester) || parseSemesterNumber(targetCourse?.semester, targetCourse?.code) || 1;
       const cleanSecName = slotSectionName.trim();
-      const academicYear = db.getCurriculumSettings().academic_year || '2025-26';
+      const academicYear = slotAcademicYear.trim() || db.getCurriculumSettings().academic_year || '2025-26';
 
-      // Ensure matching section exists in both local db & Supabase
+      // Ensure matching section exists in both local db & Supabase for this Batch AY & Semester
       let targetSection = sections.find(
         (s) =>
           s.course_id === slotCourseId &&
-          s.name.trim().toLowerCase() === cleanSecName.toLowerCase()
+          s.name.trim().toLowerCase() === cleanSecName.toLowerCase() &&
+          s.academic_year === academicYear &&
+          Number(s.semester) === effectiveSem
       );
 
       if (!targetSection) {
@@ -383,16 +409,33 @@ export default function ManagerTimetablePage() {
     loadLocalState();
   };
 
-  // Available section filter values
+  // Available batch academic years & sections
+  const batchOptions = collectAcademicBatches(
+    db.getProgramDocuments().map((d) => d.academic_year),
+    courses.map((c) => c.academic_year),
+    sections.map((s) => s.academic_year),
+    classes.map((c) => c.academic_year),
+    [db.getCurriculumSettings().academic_year]
+  );
+
   const distinctSections = Array.from(
-    new Set(classes.map((c) => c.section_name).filter(Boolean) as string[])
+    new Set([
+      'Section A',
+      'Section B',
+      'Section C',
+      ...classes.map((c) => c.section_name).filter(Boolean) as string[],
+      ...sections.map((s) => s.name).filter(Boolean),
+    ])
   ).sort();
 
-  const filteredClasses = classes.filter((c) => {
-    const matchSem = selectedSemFilter === 'all' || c.semester === parseInt(selectedSemFilter, 10);
+  const matchesBatchAndSection = (c: ClassSession) => {
+    const matchBatch = selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter;
     const matchSec = selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter;
-    const matchFac = selectedFacultyFilter === 'all' || c.faculty_id === selectedFacultyFilter;
-    return matchSem && matchSec && matchFac;
+    return matchBatch && matchSec;
+  };
+
+  const filteredClasses = classes.filter((c) => {
+    return c.semester === selectedSemester && matchesBatchAndSection(c);
   });
 
   // Helper: inspect engaged sessions for a class slot across the semester
@@ -418,10 +461,7 @@ export default function ManagerTimetablePage() {
   const filteredSessions = sessions.filter((s) => {
     const cls = classes.find((c) => c.id === s.class_id);
     if (!cls) return false;
-    const matchSem = selectedSemFilter === 'all' || cls.semester === parseInt(selectedSemFilter, 10);
-    const matchSec = selectedSectionFilter === 'all' || cls.section_name === selectedSectionFilter;
-    const matchFac = selectedFacultyFilter === 'all' || cls.faculty_id === selectedFacultyFilter;
-    return matchSem && matchSec && matchFac;
+    return cls.semester === selectedSemester && matchesBatchAndSection(cls);
   });
 
   const liveSessionsCount = sessions.filter(
@@ -430,9 +470,11 @@ export default function ManagerTimetablePage() {
 
   const modalCourses = courses.filter((c) => {
     const sem = parseSemesterNumber(c.semester, c.code);
-    return sem === slotSemester;
+    const matchSem = sem === slotSemester;
+    const matchBatch = !c.academic_year || c.academic_year === slotAcademicYear;
+    return matchSem && matchBatch;
   });
-  const effectiveModalCourses = modalCourses.length > 0 ? modalCourses : courses;
+  const effectiveModalCourses = modalCourses;
 
   const currentWeekMonday = getMondayOfWeek(new Date());
   currentWeekMonday.setDate(currentWeekMonday.getDate() + weekOffset * 7);
@@ -534,72 +576,28 @@ export default function ManagerTimetablePage() {
         </div>
       </div>
 
-      {/* Filters Row */}
-      <div className="bg-white p-4 rounded-xl border border-[var(--border-grey)] space-y-3 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Semester Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            <span className="text-[11px] font-bold text-gray-500 whitespace-nowrap mr-1 flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5 text-[#1e3a8a]" />
-              <span>Semester:</span>
-            </span>
-            <button
-              onClick={() => setSelectedSemFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-                selectedSemFilter === 'all'
-                  ? 'bg-[#1e3a8a] text-white shadow-xs'
-                  : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
-              }`}
-            >
-              All Sem ({classes.length})
-            </button>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
-              const count = classes.filter((c) => c.semester === sem).length;
-              return (
-                <button
-                  key={sem}
-                  onClick={() => setSelectedSemFilter(String(sem))}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-                    selectedSemFilter === String(sem)
-                      ? 'bg-[#1e3a8a] text-white shadow-xs'
-                      : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
-                  }`}
-                >
-                  Sem {sem} ({count})
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={selectedSectionFilter}
-              onChange={(e) => setSelectedSectionFilter(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden focus:border-[#1e3a8a]"
-            >
-              <option value="all">All Sections</option>
-              {distinctSections.map((secName) => (
-                <option key={secName} value={secName}>
-                  {secName}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={selectedFacultyFilter}
-              onChange={(e) => setSelectedFacultyFilter(e.target.value)}
-              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-hidden focus:border-[#1e3a8a]"
-            >
-              <option value="all">All Faculty</option>
-              {facultyList.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.full_name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
+      {/* Filters Row: 4 Academic Years (2 Semesters each) + Academic Year Batch & Section */}
+      <AcademicYearSemFilter
+        selectedYearLevel={selectedYearLevel}
+        selectedSemester={selectedSemester}
+        onSelectYearLevel={setSelectedYearLevel}
+        onSelectSemester={setSelectedSemester}
+        selectedBatch={selectedBatchFilter}
+        batchOptions={batchOptions}
+        onBatchChange={setSelectedBatchFilter}
+        selectedSection={selectedSectionFilter}
+        sectionOptions={distinctSections}
+        onSectionChange={setSelectedSectionFilter}
+        getYearCount={(lvl) => {
+          const [s1, s2] = getSemestersForAcademicYearLevel(lvl);
+          return classes.filter(
+            (c) => (c.semester === s1 || c.semester === s2) && matchesBatchAndSection(c)
+          ).length;
+        }}
+        getSemCount={(sem) =>
+          classes.filter((c) => c.semester === sem && matchesBatchAndSection(c)).length
+        }
+      />
 
       {/* Weekly Timetable Grid (Mon - Sat) */}
       <WeeklyTimetableGrid
@@ -760,7 +758,8 @@ export default function ManagerTimetablePage() {
                       </td>
                       <td className="py-3 px-4">
                         <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1e3a8a] font-bold text-[10px]">
-                          Sem {cls?.semester || '-'} • {cls?.section_name || 'Section A'}
+                          {cls?.academic_year ? `AY ${cls.academic_year} • ` : ''}
+                          {getYearLabelFromLevel(getAcademicYearLevelFromSemester(cls?.semester))} • Sem {cls?.semester || '-'} • {cls?.section_name || 'Section A'}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-gray-800">
@@ -817,23 +816,25 @@ export default function ManagerTimetablePage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Semester (1 - 8)
+                    Batch / Academic Year
                   </label>
                   <select
-                    value={slotSemester}
+                    value={slotAcademicYear}
                     onChange={(e) => {
-                      const nextSem = Number(e.target.value);
-                      setSlotSemester(nextSem);
+                      const nextAy = e.target.value;
+                      setSlotAcademicYear(nextAy);
                       const firstMatch = courses.find(
-                        (c) => parseSemesterNumber(c.semester, c.code) === nextSem
+                        (c) =>
+                          parseSemesterNumber(c.semester, c.code) === slotSemester &&
+                          (!c.academic_year || c.academic_year === nextAy)
                       );
-                      if (firstMatch) handleCourseSelectChange(firstMatch.id);
+                      setSlotCourseId(firstMatch?.id || '');
                     }}
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
                   >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                      <option key={s} value={s}>
-                        Semester {s}
+                    {batchOptions.map((ay) => (
+                      <option key={ay} value={ay}>
+                        AY {ay}
                       </option>
                     ))}
                   </select>
@@ -854,9 +855,65 @@ export default function ManagerTimetablePage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Program Year (4 Years)
+                  </label>
+                  <select
+                    value={getAcademicYearLevelFromSemester(slotSemester)}
+                    onChange={(e) => {
+                      const [firstSem] = getSemestersForAcademicYearLevel(Number(e.target.value));
+                      setSlotSemester(firstSem);
+                      const firstMatch = courses.find(
+                        (c) =>
+                          parseSemesterNumber(c.semester, c.code) === firstSem &&
+                          (!c.academic_year || c.academic_year === slotAcademicYear)
+                      );
+                      setSlotCourseId(firstMatch?.id || '');
+                    }}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  >
+                    {ACADEMIC_YEAR_LEVELS.map((y) => (
+                      <option key={y.year} value={y.year}>
+                        {y.label} (Sem {y.semesters[0]} &amp; {y.semesters[1]})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Semester (2 per Year)
+                  </label>
+                  <select
+                    value={slotSemester}
+                    onChange={(e) => {
+                      const nextSem = Number(e.target.value);
+                      setSlotSemester(nextSem);
+                      const firstMatch = courses.find(
+                        (c) =>
+                          parseSemesterNumber(c.semester, c.code) === nextSem &&
+                          (!c.academic_year || c.academic_year === slotAcademicYear)
+                      );
+                      setSlotCourseId(firstMatch?.id || '');
+                    }}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  >
+                    {getSemestersForAcademicYearLevel(
+                      getAcademicYearLevelFromSemester(slotSemester)
+                    ).map((s) => (
+                      <option key={s} value={s}>
+                        Semester {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Subject / Course
+                  Subject / Course (AY {slotAcademicYear} • Sem {slotSemester})
                 </label>
                 <select
                   required
@@ -864,10 +921,14 @@ export default function ManagerTimetablePage() {
                   onChange={(e) => handleCourseSelectChange(e.target.value)}
                   className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
                 >
-                  <option value="">-- Select Subject --</option>
+                  <option value="">
+                    {effectiveModalCourses.length === 0
+                      ? `-- No subjects uploaded for AY ${slotAcademicYear} Sem ${slotSemester} --`
+                      : '-- Select Subject --'}
+                  </option>
                   {effectiveModalCourses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code} — {c.name} (Sem {parseSemesterNumber(c.semester, c.code)})
+                      {c.code} — {c.name} ({c.academic_year ? `AY ${c.academic_year}` : 'General'})
                     </option>
                   ))}
                 </select>

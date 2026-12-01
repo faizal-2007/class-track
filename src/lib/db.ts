@@ -23,7 +23,11 @@ import {
   INITIAL_ATTENDANCE_RECORDS,
   INITIAL_PROGRAM_DOCUMENTS
 } from './mockData';
-import { parseSemesterNumber } from './semesterUtils';
+import {
+  parseSemesterNumber,
+  parseCourseAcademicYear,
+  formatCourseSemesterWithAcademicYear,
+} from './semesterUtils';
 
 // Storage keys for browser persistence (Production Clean Store)
 const STORAGE_PREFIX = 'classtrack_prod_v8_';
@@ -161,6 +165,7 @@ class DataStore {
             const deptIds = p.department_ids || meta.department_ids || existing?.department_ids;
             const campusId = p.campus_id || meta.campus_id || existing?.campus_id || (p.role === 'student' && p.usn_faculty_id ? `YEN-${p.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6)}` : undefined);
             const year = p.year || meta.year || existing?.year;
+            const academic_year = p.academic_year || meta.academic_year || existing?.academic_year;
             const semester = p.semester || meta.semester || existing?.semester;
             const section_id = p.section_id || meta.section_id || existing?.section_id;
             const section_name = p.section_name || meta.section_name || existing?.section_name;
@@ -169,6 +174,7 @@ class DataStore {
               ...p,
               campus_id: campusId,
               year,
+              academic_year,
               semester,
               section_id,
               section_name,
@@ -438,6 +444,7 @@ class DataStore {
     const current = this.profiles[index];
     if (
       updates.year !== undefined ||
+      updates.academic_year !== undefined ||
       updates.semester !== undefined ||
       updates.section_name !== undefined ||
       updates.section_id !== undefined ||
@@ -452,6 +459,7 @@ class DataStore {
         ...existingMeta,
         campus_id: current.campus_id || updates.campus_id,
         year: current.year,
+        academic_year: current.academic_year,
         semester: current.semester,
         section_id: current.section_id,
         section_name: current.section_name,
@@ -531,6 +539,7 @@ class DataStore {
     department_id?: string;
     phone?: string;
     year?: string;
+    academic_year?: string;
     semester?: number;
     section_id?: string;
     section_name?: string;
@@ -539,10 +548,12 @@ class DataStore {
     const newId = generateUUID();
     const generatedCampusId = stu.campus_id || `YEN-${stu.usn_faculty_id ? stu.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : newId.slice(0, 6).toUpperCase()}`;
     const generatedEmail = stu.email || `${stu.usn_faculty_id ? stu.usn_faculty_id.toLowerCase().replace(/[^a-z0-9]/g, '') : stu.full_name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
+    const batchAy = stu.academic_year || this.curriculumSettings.academic_year || '2025-26';
 
     const meta = {
       campus_id: generatedCampusId,
       year: stu.year || '1st Year',
+      academic_year: batchAy,
       semester: stu.semester || 1,
       section_id: stu.section_id || undefined,
       section_name: stu.section_name || undefined,
@@ -560,6 +571,7 @@ class DataStore {
       department_name: dept?.name || 'Computer Science & Engineering',
       phone: stu.phone || '',
       year: stu.year || '1st Year',
+      academic_year: batchAy,
       semester: stu.semester || 1,
       section_id: stu.section_id,
       section_name: stu.section_name,
@@ -597,6 +609,7 @@ class DataStore {
     department_id?: string;
     phone?: string;
     year?: string;
+    academic_year?: string;
     semester?: number;
     section_id?: string;
     section_name?: string;
@@ -610,10 +623,12 @@ class DataStore {
       const newId = generateUUID();
       const generatedCampusId = stu.campus_id || `YEN-${stu.usn_faculty_id ? stu.usn_faculty_id.replace(/[^a-zA-Z0-9]/g, '').slice(-6) : newId.slice(0, 6).toUpperCase()}`;
       const generatedEmail = stu.email || `${stu.usn_faculty_id ? stu.usn_faculty_id.toLowerCase().replace(/[^a-z0-9]/g, '') : stu.full_name.toLowerCase().replace(/\s+/g, '.')}@yenepoya.edu.in`;
+      const batchAy = stu.academic_year || this.curriculumSettings.academic_year || '2025-26';
 
       const meta = {
         campus_id: generatedCampusId,
         year: stu.year || '1st Year',
+        academic_year: batchAy,
         semester: stu.semester || 1,
         section_id: stu.section_id || undefined,
         section_name: stu.section_name || undefined,
@@ -631,6 +646,7 @@ class DataStore {
         department_name: dept?.name || 'Computer Science & Engineering',
         phone: stu.phone || '',
         year: stu.year || '1st Year',
+        academic_year: batchAy,
         semester: stu.semester || 1,
         section_id: stu.section_id,
         section_name: stu.section_name,
@@ -721,18 +737,28 @@ class DataStore {
       const code = c.code || (c as any).course || '';
       const name = c.name || (c as any).course_title || '';
       const semNum = parseSemesterNumber(c.semester, code);
+      const academicYear = parseCourseAcademicYear(c.semester, c.academic_year);
       return {
         ...c,
         code,
         name,
         semester: semNum,
+        academic_year: academicYear,
         department_code: dept?.code,
         assigned_faculty_name: c.assigned_faculty_name || fac?.full_name,
       };
     });
   }
 
-  addCourse(code: string, name: string, department_id?: string, credits: number = 4, assigned_faculty_id?: string, semester?: number): Course {
+  addCourse(
+    code: string,
+    name: string,
+    department_id?: string,
+    credits: number = 4,
+    assigned_faculty_id?: string,
+    semester?: number,
+    academic_year?: string
+  ): Course {
     let facultyName: string | undefined;
     if (assigned_faculty_id) {
       const fac = this.profiles.find(p => p.id === assigned_faculty_id);
@@ -740,12 +766,14 @@ class DataStore {
     }
     const newId = generateUUID();
     const semNum = parseSemesterNumber(semester, code);
+    const effectiveAy = academic_year?.trim() || this.curriculumSettings.academic_year || '2025-26';
     const course: Course = {
       id: newId,
       code: code.toUpperCase(),
       name,
       department_id,
       semester: semNum,
+      academic_year: effectiveAy,
       credits,
       assigned_faculty_id,
       assigned_faculty_name: facultyName,
@@ -761,7 +789,7 @@ class DataStore {
       course: course.code,
       course_title: course.name,
       department_id: course.department_id || null,
-      semester: semNum,
+      semester: formatCourseSemesterWithAcademicYear(semNum, effectiveAy),
       credits: course.credits || 3,
       assigned_faculty_id: course.assigned_faculty_id || null,
     });
@@ -792,7 +820,11 @@ class DataStore {
       dbUpdates.course_title = updates.name;
     }
     if (updates.department_id !== undefined) dbUpdates.department_id = updates.department_id || null;
-    if (updates.semester !== undefined) dbUpdates.semester = updates.semester;
+    if (updates.semester !== undefined || updates.academic_year !== undefined) {
+      const updatedSem = parseSemesterNumber(this.courses[index].semester, this.courses[index].code);
+      const updatedAy = parseCourseAcademicYear(this.courses[index].semester, this.courses[index].academic_year);
+      dbUpdates.semester = formatCourseSemesterWithAcademicYear(updatedSem, updatedAy);
+    }
     if (updates.credits !== undefined) dbUpdates.credits = updates.credits;
     if (updates.assigned_faculty_id !== undefined) dbUpdates.assigned_faculty_id = updates.assigned_faculty_id || null;
 
@@ -1030,6 +1062,7 @@ class DataStore {
       const stuSem = student?.semester ? parseSemesterNumber(student.semester) : undefined;
       const stuSecName = student?.section_name?.trim().toLowerCase();
       const stuDeptId = student?.department_id;
+      const stuBatchAy = student?.academic_year?.trim();
 
       list = list.filter(c => {
         if (enrolledSectionIds.includes(c.section_id)) return true;
@@ -1038,6 +1071,8 @@ class DataStore {
         const course = this.courses.find(cr => cr.id === sec.course_id);
         const classSem = sec.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
         const matchSem = !stuSem || !classSem || classSem === stuSem;
+        const classBatchAy = sec.academic_year || (course ? parseCourseAcademicYear(course.semester, course.academic_year) : undefined);
+        const matchBatchAy = !stuBatchAy || !classBatchAy || classBatchAy === stuBatchAy;
         const secNameLower = sec.name?.trim().toLowerCase();
         const matchSection =
           !stuSecName ||
@@ -1048,7 +1083,7 @@ class DataStore {
           secNameLower.includes(stuSecName) ||
           stuSecName.includes(secNameLower);
         const matchDept = !stuDeptId || !course?.department_id || course.department_id === stuDeptId;
-        return matchSem && matchSection && matchDept;
+        return matchSem && matchBatchAy && matchSection && matchDept;
       });
     }
 
@@ -1057,12 +1092,14 @@ class DataStore {
       const course = this.courses.find(cr => cr.id === sec?.course_id);
       const fac = this.profiles.find(p => p.id === c.faculty_id);
       const semNum = sec?.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
+      const academicYear = sec?.academic_year || (course ? parseCourseAcademicYear(course.semester, course.academic_year) : undefined);
       return {
         ...c,
         section_name: sec?.name,
         course_code: course?.code,
         course_name: course?.name,
         semester: semNum,
+        academic_year: academicYear,
         department_id: course?.department_id,
         faculty_name: fac?.full_name,
       };
@@ -1076,12 +1113,14 @@ class DataStore {
     const course = this.courses.find(cr => cr.id === sec?.course_id);
     const fac = this.profiles.find(p => p.id === c.faculty_id);
     const semNum = sec?.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
+    const academicYear = sec?.academic_year || (course ? parseCourseAcademicYear(course.semester, course.academic_year) : undefined);
     return {
       ...c,
       section_name: sec?.name,
       course_code: course?.code,
       course_name: course?.name,
       semester: semNum,
+      academic_year: academicYear,
       department_id: course?.department_id,
       faculty_name: fac?.full_name,
     };

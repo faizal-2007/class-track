@@ -6,6 +6,11 @@ import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
 import { ClassSession, Section, AttendanceSession, AcademicCalendarItem } from '@/types';
 import WeeklyTimetableGrid from '@/components/WeeklyTimetableGrid';
+import AcademicYearSemFilter from '@/components/AcademicYearSemFilter';
+import {
+  collectAcademicBatches,
+  getSemestersForAcademicYearLevel,
+} from '@/lib/semesterUtils';
 import { 
   ArrowLeft, 
   Plus, 
@@ -27,6 +32,10 @@ export default function FacultyClassesPage() {
   const [holidays, setHolidays] = useState<AcademicCalendarItem[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [viewScope, setViewScope] = useState<'mine' | 'all'>('mine');
+  const [selectedYearLevel, setSelectedYearLevel] = useState<1 | 2 | 3 | 4>(2);
+  const [selectedSemester, setSelectedSemester] = useState<number>(3);
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('all');
+  const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>('all');
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Form states
@@ -79,6 +88,37 @@ export default function FacultyClassesPage() {
   };
 
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  const batchOptions = collectAcademicBatches(
+    allClasses.map((c) => c.academic_year),
+    sections.map((s) => s.academic_year),
+    [db.getCurriculumSettings().academic_year]
+  );
+
+  const sectionOptions = Array.from(
+    new Set([
+      'Section A',
+      'Section B',
+      ...allClasses.map((c) => c.section_name).filter(Boolean) as string[],
+      ...sections.map((s) => s.name).filter(Boolean),
+    ])
+  ).sort();
+
+  const matchesScopeFilters = (c: ClassSession) => {
+    const matchSem = c.semester === selectedSemester;
+    const matchBatch = selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter;
+    const matchSec = selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter;
+    return matchSem && matchBatch && matchSec;
+  };
+
+  const displayedClasses =
+    viewScope === 'mine'
+      ? classes.filter(
+          (c) =>
+            (selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter) &&
+            (selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter)
+        )
+      : allClasses.filter(matchesScopeFilters);
 
   return (
     <div className="space-y-6">
@@ -161,9 +201,42 @@ export default function FacultyClassesPage() {
         </div>
       </div>
 
+      {/* Year (4 Academic Years × 2 Semesters each) + Batch AY & Section Filter */}
+      {viewScope === 'all' && (
+        <AcademicYearSemFilter
+          selectedYearLevel={selectedYearLevel}
+          selectedSemester={selectedSemester}
+          onSelectYearLevel={setSelectedYearLevel}
+          onSelectSemester={setSelectedSemester}
+          selectedBatch={selectedBatchFilter}
+          batchOptions={batchOptions}
+          onBatchChange={setSelectedBatchFilter}
+          selectedSection={selectedSectionFilter}
+          sectionOptions={sectionOptions}
+          onSectionChange={setSelectedSectionFilter}
+          getYearCount={(lvl) => {
+            const [s1, s2] = getSemestersForAcademicYearLevel(lvl);
+            return allClasses.filter(
+              (c) =>
+                (c.semester === s1 || c.semester === s2) &&
+                (selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter) &&
+                (selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter)
+            ).length;
+          }}
+          getSemCount={(sem) =>
+            allClasses.filter(
+              (c) =>
+                c.semester === sem &&
+                (selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter) &&
+                (selectedSectionFilter === 'all' || c.section_name === selectedSectionFilter)
+            ).length
+          }
+        />
+      )}
+
       {viewMode === 'grid' ? (
         <WeeklyTimetableGrid
-          classes={viewScope === 'mine' ? classes : allClasses}
+          classes={displayedClasses}
           sessions={sessions}
           holidays={holidays}
           roleView="faculty"
@@ -173,17 +246,17 @@ export default function FacultyClassesPage() {
         <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
           <div className="p-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-xs font-extrabold text-gray-700 uppercase tracking-wider">
-              {viewScope === 'mine' ? 'Assigned Teaching Schedule' : 'Complete Timetable'} ({(viewScope === 'mine' ? classes : allClasses).length} Lectures)
+              {viewScope === 'mine' ? 'Assigned Teaching Schedule' : `Year ${selectedYearLevel} • Sem ${selectedSemester} Timetable`} ({displayedClasses.length} Lectures)
             </h2>
           </div>
 
           <div className="divide-y divide-gray-100">
-            {(viewScope === 'mine' ? classes : allClasses).length === 0 ? (
+            {displayedClasses.length === 0 ? (
               <div className="p-8 text-center text-xs text-gray-500">
                 No timetable lectures scheduled yet. Classes added by the Program Manager will appear here automatically.
               </div>
             ) : (
-              (viewScope === 'mine' ? classes : allClasses).map((cls) => {
+              displayedClasses.map((cls) => {
               const clsSessions = sessions.filter(s => s.class_id === cls.id);
               const liveSession = clsSessions.find(s => s.is_active && new Date(s.expires_at).getTime() > Date.now());
               return (

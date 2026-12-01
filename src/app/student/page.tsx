@@ -38,7 +38,11 @@ export default function StudentDashboard() {
     if (user && user.role === 'student') {
       setDateDisplay(new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
       setIsCurriculumActive(db.isCurriculumActive());
-      setProgramDocs(db.getProgramDocuments());
+      const allDocs = db.getProgramDocuments();
+      const batchFilteredDocs = user.academic_year
+        ? allDocs.filter((doc) => doc.academic_year === user.academic_year)
+        : allDocs;
+      setProgramDocs(batchFilteredDocs);
 
       const studentStats = db.getStudentStats(user.id);
       setStats(studentStats);

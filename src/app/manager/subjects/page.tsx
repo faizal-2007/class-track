@@ -26,7 +26,17 @@ import {
   Sparkles
 } from 'lucide-react';
 import SyllabusUploader from '@/components/SyllabusUploader';
-import { parseSemesterNumber } from '@/lib/semesterUtils';
+import AcademicYearSemFilter from '@/components/AcademicYearSemFilter';
+import {
+  ACADEMIC_YEAR_LEVELS,
+  DEFAULT_ACADEMIC_BATCHES,
+  collectAcademicBatches,
+  formatCourseSemesterWithAcademicYear,
+  getAcademicYearLevelFromSemester,
+  getSemestersForAcademicYearLevel,
+  getYearLabelFromLevel,
+  parseSemesterNumber,
+} from '@/lib/semesterUtils';
 
 type ImportedSubject = {
   code: string;
@@ -46,7 +56,9 @@ export default function ManagerSubjectsPage() {
   const [isCurriculumActive, setIsCurriculumActive] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('all');
-  const [selectedSemesterFilter, setSelectedSemesterFilter] = useState('all');
+  const [selectedYearLevel, setSelectedYearLevel] = useState<1 | 2 | 3 | 4>(2);
+  const [selectedSemester, setSelectedSemester] = useState<number>(3);
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('all');
 
   // Modals
   const [showAddModal, setShowAddModal] = useState(false);
@@ -60,6 +72,7 @@ export default function ManagerSubjectsPage() {
   const [courseName, setCourseName] = useState('');
   const [deptId, setDeptId] = useState('');
   const [semesterInput, setSemesterInput] = useState<number>(3);
+  const [courseAcademicYearInput, setCourseAcademicYearInput] = useState<string>('2025-26');
   const [credits, setCredits] = useState(4);
   const [assignedFacultyId, setAssignedFacultyId] = useState('');
 
@@ -114,9 +127,15 @@ export default function ManagerSubjectsPage() {
   };
 
   const handleOpenAdd = () => {
+    setEditingCourse(null);
     setCourseCode('');
     setCourseName('');
-    setSemesterInput(3);
+    setSemesterInput(selectedSemester);
+    setCourseAcademicYearInput(
+      selectedBatchFilter !== 'all'
+        ? selectedBatchFilter
+        : db.getCurriculumSettings().academic_year || '2025-26'
+    );
     setCredits(4);
     setAssignedFacultyId('');
     if (departments.length > 0) setDeptId(departments[0].id);
@@ -128,14 +147,21 @@ export default function ManagerSubjectsPage() {
     setCourseCode(c.code);
     setCourseName(c.name);
     setDeptId(c.department_id || '');
-    setSemesterInput(c.semester || 3);
+    setSemesterInput(parseSemesterNumber(c.semester, c.code));
+    setCourseAcademicYearInput(
+      c.academic_year || db.getCurriculumSettings().academic_year || '2025-26'
+    );
     setCredits(c.credits);
     setAssignedFacultyId(c.assigned_faculty_id || '');
+    setShowAddModal(true);
   };
 
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!courseCode || !courseName) return;
+
+    const effectiveAy = courseAcademicYearInput.trim() || '2025-26';
+    const semFormatted = formatCourseSemesterWithAcademicYear(Number(semesterInput), effectiveAy);
 
     if (editingCourse) {
       db.updateCourse(editingCourse.id, {
@@ -143,6 +169,7 @@ export default function ManagerSubjectsPage() {
         name: courseName,
         department_id: deptId || undefined,
         semester: Number(semesterInput),
+        academic_year: effectiveAy,
         credits: Number(credits),
         assigned_faculty_id: assignedFacultyId || undefined,
       });
@@ -158,7 +185,7 @@ export default function ManagerSubjectsPage() {
               code: courseCode.toUpperCase(),
               name: courseName,
               department_id: deptId || null,
-              semester: Number(semesterInput),
+              semester: semFormatted,
               credits: Number(credits),
               assigned_faculty_id: assignedFacultyId || null,
             },
@@ -170,6 +197,7 @@ export default function ManagerSubjectsPage() {
       }
 
       setEditingCourse(null);
+      setShowAddModal(false);
     } else {
       const newCourse = db.addCourse(
         courseCode.toUpperCase(),
@@ -177,7 +205,8 @@ export default function ManagerSubjectsPage() {
         deptId || undefined,
         Number(credits),
         assignedFacultyId || undefined,
-        Number(semesterInput)
+        Number(semesterInput),
+        effectiveAy
       );
 
       try {
@@ -192,7 +221,7 @@ export default function ManagerSubjectsPage() {
               code: newCourse.code,
               name: newCourse.name,
               department_id: newCourse.department_id || null,
-              semester: newCourse.semester || 1,
+              semester: semFormatted,
               credits: newCourse.credits || 3,
               assigned_faculty_id: newCourse.assigned_faculty_id || null,
             },
@@ -346,7 +375,17 @@ export default function ManagerSubjectsPage() {
     }
   };
 
-  const filteredCourses = courses.filter(c => {
+  const batchOptions = collectAcademicBatches(
+    programDocs.map((d) => d.academic_year),
+    courses.map((c) => c.academic_year),
+    [db.getCurriculumSettings().academic_year]
+  );
+
+  const visibleProgramDocs = programDocs.filter(
+    (doc) => selectedBatchFilter === 'all' || doc.academic_year === selectedBatchFilter
+  );
+
+  const coursesMatchingSearchAndBatch = courses.filter((c) => {
     const assignedTeacher = facultyList.find(f => f.id === c.assigned_faculty_id);
     const facultyName = c.assigned_faculty_name || assignedTeacher?.full_name || '';
 
@@ -354,9 +393,13 @@ export default function ManagerSubjectsPage() {
       c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
       facultyName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDept = selectedDeptFilter === 'all' || c.department_id === selectedDeptFilter;
+    const matchesBatch = selectedBatchFilter === 'all' || c.academic_year === selectedBatchFilter;
+    return matchesSearch && matchesDept && matchesBatch;
+  });
+
+  const filteredCourses = coursesMatchingSearchAndBatch.filter((c) => {
     const semNum = parseSemesterNumber(c.semester, c.code);
-    const matchesSemester = selectedSemesterFilter === 'all' || semNum === parseInt(selectedSemesterFilter, 10);
-    return matchesSearch && matchesDept && matchesSemester;
+    return semNum === selectedSemester;
   });
 
   return (
@@ -413,6 +456,7 @@ export default function ManagerSubjectsPage() {
       {/* Gemini Syllabus Auto-Fill Section */}
       {showAutoFill && (
         <SyllabusUploader
+          defaultBatch={selectedBatchFilter !== 'all' ? selectedBatchFilter : undefined}
           onSaved={() => {
             void loadData();
           }}
@@ -456,17 +500,21 @@ export default function ManagerSubjectsPage() {
         </div>
 
         {/* Document Cards or Empty State */}
-        {programDocs.length === 0 ? (
+        {visibleProgramDocs.length === 0 ? (
           <div className="mt-4 p-8 text-center text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-200">
             <FileText className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-            <p className="font-bold text-xs text-gray-600">No active program structure scheme</p>
+            <p className="font-bold text-xs text-gray-600">
+              {selectedBatchFilter === 'all'
+                ? 'No active program structure scheme'
+                : `No curriculum PDF uploaded for Batch AY ${selectedBatchFilter}`}
+            </p>
             <p className="text-[11px] text-gray-400 mt-0.5">
-              Click &quot;+ Add New Curriculum&quot; above to publish an approved curriculum scheme.
+              Each uploaded curriculum PDF applies specifically to its tagged Academic Year batch.
             </p>
           </div>
         ) : (
           <div className="grid md:grid-cols-2 gap-4 mt-4">
-            {programDocs.map((doc) => (
+            {visibleProgramDocs.map((doc) => (
               <div
                 key={doc.id}
                 className="p-4 rounded-xl border border-gray-200 hover:border-[#1e3a8a] bg-gradient-to-br from-white to-gray-50/50 transition-all shadow-xs flex flex-col justify-between"
@@ -579,53 +627,28 @@ export default function ManagerSubjectsPage() {
         </div>
       </div>
 
-      {/* Semester Filter Tabs (Roadmap Semesters 1 to 8) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-        <span className="text-[11px] font-bold text-gray-500 whitespace-nowrap mr-1 flex items-center gap-1">
-          <Layers className="w-3.5 h-3.5 text-[#1e3a8a]" />
-          <span>Semester:</span>
-        </span>
-        <button
-          onClick={() => setSelectedSemesterFilter('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedSemesterFilter === 'all'
-            ? 'bg-[#1e3a8a] text-white shadow-xs'
-            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
-        >
-          <span>All Sem</span>
-          <span
-            className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedSemesterFilter === 'all'
-              ? 'bg-blue-800 text-white'
-              : 'bg-gray-100 text-gray-600'
-              }`}
-          >
-            {courses.length}
-          </span>
-        </button>
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
-          const semCount = courses.filter(c => parseSemesterNumber(c.semester, c.code) === sem).length;
-          return (
-            <button
-              key={sem}
-              onClick={() => setSelectedSemesterFilter(String(sem))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${selectedSemesterFilter === String(sem)
-                ? 'bg-[#1e3a8a] text-white shadow-xs'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                }`}
-            >
-              <span>Sem {sem}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedSemesterFilter === String(sem)
-                  ? 'bg-blue-800 text-white'
-                  : 'bg-gray-100 text-gray-600'
-                  }`}
-              >
-                {semCount}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* 4 Academic Years (2 Semesters per Year) + Academic Year Batch Filter */}
+      <AcademicYearSemFilter
+        selectedYearLevel={selectedYearLevel}
+        selectedSemester={selectedSemester}
+        onSelectYearLevel={setSelectedYearLevel}
+        onSelectSemester={setSelectedSemester}
+        selectedBatch={selectedBatchFilter}
+        batchOptions={batchOptions}
+        onBatchChange={setSelectedBatchFilter}
+        getYearCount={(lvl) => {
+          const [s1, s2] = getSemestersForAcademicYearLevel(lvl);
+          return coursesMatchingSearchAndBatch.filter((c) => {
+            const sem = parseSemesterNumber(c.semester, c.code);
+            return sem === s1 || sem === s2;
+          }).length;
+        }}
+        getSemCount={(sem) =>
+          coursesMatchingSearchAndBatch.filter(
+            (c) => parseSemesterNumber(c.semester, c.code) === sem
+          ).length
+        }
+      />
 
       {/* Courses Table */}
       <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
@@ -680,9 +703,16 @@ export default function ManagerSubjectsPage() {
                         {c.name}
                       </td>
                       <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1e3a8a]">
-                          {dept?.code || 'CSE'} • Sem {parsedSem || c.semester || '-'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1e3a8a]">
+                            {dept?.code || 'CSE'} • {getYearLabelFromLevel(getAcademicYearLevelFromSemester(parsedSem || c.semester))} (Sem {parsedSem || c.semester || '-'})
+                          </span>
+                          {c.academic_year && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              AY {c.academic_year}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-center font-bold text-gray-700">
                         {c.credits}
@@ -818,8 +848,22 @@ export default function ManagerSubjectsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Academic Year
+                    Applicable Batch / Academic Year
                   </label>
+                  <select
+                    value={DEFAULT_ACADEMIC_BATCHES.includes(docAcademicYear) ? docAcademicYear : '__custom__'}
+                    onChange={(e) => {
+                      if (e.target.value !== '__custom__') setDocAcademicYear(e.target.value);
+                    }}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] mb-1.5"
+                  >
+                    {DEFAULT_ACADEMIC_BATCHES.map((ay) => (
+                      <option key={ay} value={ay}>
+                        Batch AY {ay} (Only this batch)
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom Academic Year...</option>
+                  </select>
                   <input
                     type="text"
                     required
@@ -977,15 +1021,55 @@ export default function ManagerSubjectsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Semester (1 - 8)
+                    Applicable Batch (Academic Year)
+                  </label>
+                  <select
+                    value={courseAcademicYearInput}
+                    onChange={(e) => setCourseAcademicYearInput(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  >
+                    {batchOptions.map((ay) => (
+                      <option key={ay} value={ay}>AY {ay}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Academic Year (4 Years)
+                  </label>
+                  <select
+                    value={getAcademicYearLevelFromSemester(semesterInput)}
+                    onChange={(e) => {
+                      const [firstSem] = getSemestersForAcademicYearLevel(Number(e.target.value));
+                      setSemesterInput(firstSem);
+                    }}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                  >
+                    {ACADEMIC_YEAR_LEVELS.map((y) => (
+                      <option key={y.year} value={y.year}>
+                        {y.label} (Sem {y.semesters[0]} &amp; {y.semesters[1]})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Semester (2 per Year)
                   </label>
                   <select
                     value={semesterInput}
                     onChange={(e) => setSemesterInput(Number(e.target.value))}
                     className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
                   >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                      <option key={s} value={s}>Semester {s}</option>
+                    {getSemestersForAcademicYearLevel(
+                      getAcademicYearLevelFromSemester(semesterInput)
+                    ).map((s) => (
+                      <option key={s} value={s}>
+                        Semester {s}
+                      </option>
                     ))}
                   </select>
                 </div>

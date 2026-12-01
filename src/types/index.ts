@@ -13,6 +13,7 @@ export interface Profile {
   department_ids?: string[];
   /** Student academic cohort attributes */
   year?: string;
+  academic_year?: string;
   semester?: number;
   section_id?: string;
   section_name?: string;
@@ -46,6 +47,7 @@ export interface Course {
   department_id?: string;
   department_code?: string;
   semester?: number;
+  academic_year?: string;
   credits: number;
   elective_group?: string;
   elective_options?: string[];
@@ -94,6 +96,7 @@ export interface ClassSession {
   course_code?: string;
   course_name?: string;
   semester?: number;
+  academic_year?: string;
   department_id?: string;
   faculty_id: string;
   faculty_name?: string;

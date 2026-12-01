@@ -2,6 +2,12 @@
 
 import React, { useState, useRef } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { db } from '@/lib/db';
+import {
+  DEFAULT_ACADEMIC_BATCHES,
+  formatCourseSemesterWithAcademicYear,
+  parseSemesterNumber,
+} from '@/lib/semesterUtils';
 import {
   UploadCloud,
   FileText,
@@ -13,7 +19,8 @@ import {
   Save,
   Sparkles,
   RefreshCw,
-  BookOpen
+  BookOpen,
+  CalendarRange
 } from 'lucide-react';
 
 export interface SyllabusCourseRow {
@@ -25,11 +32,19 @@ export interface SyllabusCourseRow {
 
 interface SyllabusUploaderProps {
   onSaved?: (savedCourses: SyllabusCourseRow[]) => void;
+  defaultBatch?: string;
   className?: string;
 }
 
-export default function SyllabusUploader({ onSaved, className = '' }: SyllabusUploaderProps) {
+export default function SyllabusUploader({
+  onSaved,
+  defaultBatch,
+  className = '',
+}: SyllabusUploaderProps) {
   const [file, setFile] = useState<File | null>(null);
+  const [batchAcademicYear, setBatchAcademicYear] = useState<string>(
+    () => defaultBatch || db.getCurriculumSettings().academic_year || '2025-26'
+  );
   const [isParsing, setIsParsing] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [parseStatus, setParseStatus] = useState<string>('');
@@ -135,11 +150,15 @@ export default function SyllabusUploader({ onSaved, className = '' }: SyllabusUp
     setError(null);
     setSuccessMessage(null);
 
-    const payload = courses.map((c) => ({
-      semester: c.semester.trim(),
-      course: c.course.trim().toUpperCase(),
-      course_title: c.course_title.trim(),
-    }));
+    const cleanBatch = batchAcademicYear.trim() || '2025-26';
+    const payload = courses.map((c) => {
+      const semNum = parseSemesterNumber(c.semester, c.course);
+      return {
+        semester: formatCourseSemesterWithAcademicYear(semNum, cleanBatch),
+        course: c.course.trim().toUpperCase(),
+        course_title: c.course_title.trim(),
+      };
+    });
 
     try {
       let saved = false;
@@ -227,6 +246,43 @@ export default function SyllabusUploader({ onSaved, className = '' }: SyllabusUp
       </div>
 
       {/* Notifications */}
+      <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <CalendarRange className="w-4 h-4 text-[#1e3a8a] shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-gray-900">
+              Target Academic Year Batch
+            </p>
+            <p className="text-[11px] text-gray-600">
+              Subjects extracted from this curriculum will apply <strong>only to Batch AY {batchAcademicYear || '2025-26'}</strong> — not to other cohorts.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <select
+            value={DEFAULT_ACADEMIC_BATCHES.includes(batchAcademicYear) ? batchAcademicYear : '__custom__'}
+            onChange={(e) => {
+              if (e.target.value !== '__custom__') setBatchAcademicYear(e.target.value);
+            }}
+            className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-blue-200 bg-white text-[#1e3a8a]"
+          >
+            {DEFAULT_ACADEMIC_BATCHES.map((ay) => (
+              <option key={ay} value={ay}>
+                AY {ay}
+              </option>
+            ))}
+            <option value="__custom__">Custom Batch...</option>
+          </select>
+          <input
+            type="text"
+            value={batchAcademicYear}
+            onChange={(e) => setBatchAcademicYear(e.target.value)}
+            placeholder="e.g. 2025-26"
+            className="w-24 text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg border border-blue-200 bg-white text-gray-800"
+          />
+        </div>
+      </div>
+
       {error && (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />

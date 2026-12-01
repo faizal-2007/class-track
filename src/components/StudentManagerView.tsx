@@ -4,6 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { Department, Profile, Section } from '@/types';
+import {
+  ACADEMIC_YEAR_LEVELS,
+  DEFAULT_ACADEMIC_BATCHES,
+  getAcademicYearLevelFromSemester,
+  getSemestersForAcademicYearLevel,
+} from '@/lib/semesterUtils';
 import { 
   ArrowLeft, 
   Search, 
@@ -60,6 +66,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
   const [addPhone, setAddPhone] = useState('');
   const [addDeptId, setAddDeptId] = useState('');
   const [addYear, setAddYear] = useState('2nd Year');
+  const [addAcademicYearBatch, setAddAcademicYearBatch] = useState('2025-26');
   const [addSemester, setAddSemester] = useState(3);
   const [addSection, setAddSection] = useState('Section A');
   const [addCustomSection, setAddCustomSection] = useState('');
@@ -76,6 +83,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
   const [editPhone, setEditPhone] = useState('');
   const [editDeptId, setEditDeptId] = useState('');
   const [editYear, setEditYear] = useState('2nd Year');
+  const [editAcademicYearBatch, setEditAcademicYearBatch] = useState('2025-26');
   const [editSemester, setEditSemester] = useState(3);
   const [editSection, setEditSection] = useState('Section A');
   const [editCustomSection, setEditCustomSection] = useState('');
@@ -130,6 +138,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
     setAddDeptId(departments[0]?.id || '');
     setAddSemester(3);
     setAddYear(getYearFromSemester(3));
+    setAddAcademicYearBatch(db.getCurriculumSettings().academic_year || '2025-26');
     setAddSection('Section A');
     setAddCustomSection('');
     setAddError(null);
@@ -161,6 +170,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
         phone: addPhone.trim() || undefined,
         department_id: addDeptId || departments[0]?.id,
         year: addYear,
+        academic_year: addAcademicYearBatch,
         semester: addSemester,
         section_name: finalSection || undefined,
         section_id: matchedSection?.id,
@@ -194,6 +204,9 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
     const sem = student.semester || 3;
     setEditSemester(sem);
     setEditYear(student.year || getYearFromSemester(sem));
+    setEditAcademicYearBatch(
+      student.academic_year || db.getCurriculumSettings().academic_year || '2025-26'
+    );
     
     const standardSections = ['Section A', 'Section B', 'Section C', 'Section D'];
     const currentSec = student.section_name || '';
@@ -236,6 +249,7 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
       department_id: editDeptId || undefined,
       department_name: dept?.name || 'Computer Science & Engineering',
       year: editYear,
+      academic_year: editAcademicYearBatch,
       semester: editSemester,
       section_name: finalSection || undefined,
       section_id: matchedSection?.id,
@@ -1134,8 +1148,45 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                   <span>Academic Cohort, Semester &amp; Section</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  {/* Semester */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {/* Academic Batch */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Batch AY <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={addAcademicYearBatch}
+                      onChange={(e) => setAddAcademicYearBatch(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      {DEFAULT_ACADEMIC_BATCHES.map((ay) => (
+                        <option key={ay} value={ay}>AY {ay}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Year (4 Years) */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Program Year <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={getAcademicYearLevelFromSemester(addSemester)}
+                      onChange={(e) => {
+                        const lvl = Number(e.target.value);
+                        const [firstSem] = getSemestersForAcademicYearLevel(lvl);
+                        setAddSemester(firstSem);
+                        setAddYear(getYearFromSemester(firstSem));
+                      }}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      {ACADEMIC_YEAR_LEVELS.map((y) => (
+                        <option key={y.year} value={y.year}>{y.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Semester (2 per Year) */}
                   <div>
                     <label className="block text-[11px] font-bold text-gray-700 mb-1">
                       Semester <span className="text-red-500">*</span>
@@ -1149,28 +1200,13 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                       }}
                       className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
                     >
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                      {getSemestersForAcademicYearLevel(
+                        getAcademicYearLevelFromSemester(addSemester)
+                      ).map((s) => (
                         <option key={s} value={s}>
                           Semester {s}
                         </option>
                       ))}
-                    </select>
-                  </div>
-
-                  {/* Year */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                      Academic Year <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={addYear}
-                      onChange={(e) => setAddYear(e.target.value)}
-                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
-                    >
-                      <option value="1st Year">1st Year</option>
-                      <option value="2nd Year">2nd Year</option>
-                      <option value="3rd Year">3rd Year</option>
-                      <option value="4th Year">4th Year</option>
                     </select>
                   </div>
 
@@ -1366,8 +1402,45 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                   <span>Academic Cohort, Semester &amp; Section</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  {/* Semester */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {/* Batch AY */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Batch AY <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={editAcademicYearBatch}
+                      onChange={(e) => setEditAcademicYearBatch(e.target.value)}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      {DEFAULT_ACADEMIC_BATCHES.map((ay) => (
+                        <option key={ay} value={ay}>AY {ay}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Year (4 Years) */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                      Program Year <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={getAcademicYearLevelFromSemester(editSemester)}
+                      onChange={(e) => {
+                        const lvl = Number(e.target.value);
+                        const [firstSem] = getSemestersForAcademicYearLevel(lvl);
+                        setEditSemester(firstSem);
+                        setEditYear(getYearFromSemester(firstSem));
+                      }}
+                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
+                    >
+                      {ACADEMIC_YEAR_LEVELS.map((y) => (
+                        <option key={y.year} value={y.year}>{y.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Semester (2 per Year) */}
                   <div>
                     <label className="block text-[11px] font-bold text-gray-700 mb-1">
                       Semester <span className="text-red-500">*</span>
@@ -1381,28 +1454,13 @@ export default function StudentManagerView({ portalRole }: StudentManagerViewPro
                       }}
                       className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
                     >
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                      {getSemestersForAcademicYearLevel(
+                        getAcademicYearLevelFromSemester(editSemester)
+                      ).map((s) => (
                         <option key={s} value={s}>
                           Semester {s}
                         </option>
                       ))}
-                    </select>
-                  </div>
-
-                  {/* Year */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                      Academic Year <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={editYear}
-                      onChange={(e) => setEditYear(e.target.value)}
-                      className="w-full text-xs p-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] bg-white font-semibold"
-                    >
-                      <option value="1st Year">1st Year</option>
-                      <option value="2nd Year">2nd Year</option>
-                      <option value="3rd Year">3rd Year</option>
-                      <option value="4th Year">4th Year</option>
                     </select>
                   </div>
 

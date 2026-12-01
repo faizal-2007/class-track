@@ -8,6 +8,7 @@ import {
   AttendanceSession,
   ClassSession,
 } from '@/types';
+import { getAcademicYearLevelFromSemester, getYearLabelFromLevel } from '@/lib/semesterUtils';
 import {
   Calendar,
   Clock,
@@ -318,7 +319,8 @@ export default function WeeklyTimetableGrid({
                               {cls.course_code || 'COURSE'}
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-gray-200 text-gray-700">
-                              Sem {cls.semester || '-'} • {cls.section_name || 'Sec A'}
+                              {cls.academic_year ? `AY ${cls.academic_year} • ` : ''}
+                              {getYearLabelFromLevel(getAcademicYearLevelFromSemester(cls.semester))} • Sem {cls.semester || '-'} • {cls.section_name || 'Sec A'}
                             </span>
                           </div>
 
