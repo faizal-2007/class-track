@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
+import { PortalNotificationsPanel } from '@/components/PortalNotificationsPanel';
 import { ClassSession, AttendanceSession, AttendanceRecord, Course, ProgramDocument } from '@/types';
 import { 
   Clock, 
@@ -276,6 +277,9 @@ export default function FacultyDashboard() {
           </div>
         );
       })()}
+
+      {/* Notifications & Test Reminders Publisher */}
+      {user && <PortalNotificationsPanel mode="manage" user={user} defaultTab="test_reminder" />}
 
       {/* Pending On Duty (OD) Approvals */}
       {pendingODs.length > 0 && (

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { AcademicCalendarItem, CalendarEventType } from '@/types';
+import { decodeNotificationDescription } from '@/lib/notifications';
 import { 
   ArrowLeft, 
   Plus, 
@@ -141,11 +142,37 @@ export default function AcademicCalendarPage() {
               <h3 className="text-sm font-bold text-gray-900 mt-2.5">
                 {item.title}
               </h3>
-              {item.description && (
-                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                  {item.description}
-                </p>
-              )}
+              {(() => {
+                const { meta, displayMessage } = decodeNotificationDescription(item.description, item.type);
+                return (
+                  <>
+                    {displayMessage && (
+                      <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                        {displayMessage}
+                      </p>
+                    )}
+                    {meta && (
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                        {meta.testTime && (
+                          <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                            Test Time: {meta.testTime}
+                          </span>
+                        )}
+                        {meta.semester && (
+                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
+                            {meta.semester === 'all' ? 'All Semesters' : `Sem ${meta.semester}`}
+                          </span>
+                        )}
+                        {meta.room && (
+                          <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700">
+                            {meta.room}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">

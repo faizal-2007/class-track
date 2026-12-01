@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
+import { PortalNotificationsPanel } from '@/components/PortalNotificationsPanel';
 import { 
   Users, 
   BookOpen, 
@@ -88,6 +89,9 @@ export default function ProgramManagerDashboard() {
           </Link>
         </div>
       </div>
+
+      {/* Notifications & Test Reminders Publisher */}
+      {user && <PortalNotificationsPanel mode="manage" user={user} defaultTab="announcement" />}
 
       {/* Top 4 Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

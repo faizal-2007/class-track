@@ -1,12 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/context/AuthContext';
 import { usePathname } from 'next/navigation';
 import { db } from '@/lib/db';
 import { CurriculumSettings } from '@/types';
+import {
+  formatTestCountdown,
+  parseCalendarNotifications,
+  ParsedPortalNotification,
+} from '@/lib/notifications';
 import { 
   LogOut, 
   User, 
@@ -18,17 +23,59 @@ import {
   BookOpen, 
   Users,
   RefreshCw,
-  Award
+  Award,
+  Bell,
+  CalendarClock,
+  Megaphone,
+  X
 } from 'lucide-react';
 
 export default function Navbar() {
   const { user, role, logout } = useAuth();
   const pathname = usePathname();
   const [curriculumSettings, setCurriculumSettings] = useState<CurriculumSettings | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [activeNotifs, setActiveNotifs] = useState<ParsedPortalNotification[]>([]);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCurriculumSettings(db.getCurriculumSettings());
+    setNotifOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (role !== 'student') {
+      setActiveNotifs([]);
+      return;
+    }
+
+    const refresh = () => {
+      const parsed = parseCalendarNotifications(db.getCalendar(), user?.semester, new Date());
+      setActiveNotifs(parsed.allActive);
+    };
+
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener('classtrack:notifications-updated', refresh);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('classtrack:notifications-updated', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [role, user?.semester, pathname]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [notifOpen]);
 
   const getNavLinks = () => {
     if (role === 'admin' || role === 'dean' || role === 'sub_admin' || role === 'hod') {
@@ -137,6 +184,107 @@ export default function Navbar() {
           {/* User profile & logout */}
           {user ? (
             <div className="flex items-center gap-3 shrink-0">
+              {role === 'student' && (
+                <div className="relative" ref={popoverRef}>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(prev => !prev)}
+                    title="Notifications & Test Reminders"
+                    className="relative p-2 rounded-lg border border-[var(--border-grey)] text-gray-600 hover:text-[var(--primary-blue)] hover:bg-blue-50 transition-colors shrink-0"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {activeNotifs.length > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                        {activeNotifs.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-[var(--border-grey)] shadow-xl z-50 overflow-hidden">
+                      <div className="px-4 py-3 border-b border-gray-100 bg-slate-50 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Bell className="w-4 h-4 text-[var(--primary-blue)]" />
+                          <span className="text-xs font-bold text-gray-900">
+                            Notifications & Test Reminders ({activeNotifs.length})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setNotifOpen(false)}
+                          className="p-1 rounded text-gray-400 hover:text-gray-700"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="max-h-80 overflow-y-auto divide-y divide-gray-100">
+                        {activeNotifs.length === 0 ? (
+                          <div className="p-5 text-center text-xs text-gray-500">
+                            No active notifications or test reminders right now.
+                          </div>
+                        ) : (
+                          activeNotifs.map(item => (
+                            <div key={item.id} className="p-3.5 hover:bg-gray-50/70 transition-colors">
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    item.category === 'test_reminder'
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : 'bg-blue-100 text-blue-900'
+                                  }`}
+                                >
+                                  {item.category === 'test_reminder' ? (
+                                    <>
+                                      <CalendarClock className="w-3 h-3" />
+                                      {formatTestCountdown(item.startDate, item.testTime)}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Megaphone className="w-3 h-3" />
+                                      All Day Notice
+                                    </>
+                                  )}
+                                </span>
+                                <span className="text-[10px] font-mono text-gray-400">
+                                  {item.startDate}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-gray-900">{item.title}</p>
+                              {item.courseName && (
+                                <p className="text-[11px] font-medium text-amber-800 mt-0.5">
+                                  {item.courseCode ? `${item.courseCode} — ` : ''}
+                                  {item.courseName}
+                                </p>
+                              )}
+                              {item.message && (
+                                <p className="text-[11px] text-gray-600 mt-1 line-clamp-2">
+                                  {item.message}
+                                </p>
+                              )}
+                              {item.postedByName && (
+                                <p className="text-[10px] text-gray-400 mt-1">
+                                  By {item.postedByName}
+                                  {item.postedByRole ? ` (${item.postedByRole})` : ''}
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <Link
+                        href="/student"
+                        onClick={() => setNotifOpen(false)}
+                        className="block px-4 py-2.5 text-center text-[11px] font-bold text-[var(--primary-blue)] bg-blue-50/60 hover:bg-blue-50 border-t border-gray-100"
+                      >
+                        Open Student Portal
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="text-right hidden sm:block">
                 <p className="text-xs font-bold text-[var(--text-dark)] leading-tight whitespace-nowrap">
                   {user.full_name}

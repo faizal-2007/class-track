@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
 import { AttendanceStats, ClassSession, AttendanceRecord, ProgramDocument } from '@/types';
 import LowAttendanceAlert from '@/components/LowAttendanceAlert';
+import { PortalNotificationsPanel } from '@/components/PortalNotificationsPanel';
 import { 
   QrCode, 
   Clock, 
@@ -119,6 +120,9 @@ export default function StudentDashboard() {
 
       {/* Mandatory <75% University Warning */}
       <LowAttendanceAlert percentage={stats.percentage} threshold={75} />
+
+      {/* Daily Notifications & Upcoming Test Reminders */}
+      {user && <PortalNotificationsPanel mode="student" user={user} />}
 
       {/* Quick Action Navigation Buttons */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
