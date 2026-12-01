@@ -5,9 +5,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { db } from '@/lib/db';
+import { doPhoneNumbersMatch } from '@/lib/phoneUtils';
 import {
   Lock,
   Mail,
+  Phone,
   Eye,
   EyeOff,
   ArrowLeft,
@@ -37,6 +39,7 @@ function ResetPasswordContent() {
 
   const [roleMode, setRoleMode] = useState<'faculty' | 'student'>(modeParam);
   const [identifier, setIdentifier] = useState(identifierParam);
+  const [phone, setPhone] = useState('');
   const [resetToken, setResetToken] = useState(tokenParam);
   const [verifiedAccount, setVerifiedAccount] = useState<VerifiedAccount | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -49,90 +52,53 @@ function ResetPasswordContent() {
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Auto-verify if user arrived via redirect (?token=... or ?email=... / ?identifier=...)
+  // Auto-verify only if user arrived with a valid phone-verified signed token
   useEffect(() => {
     const verifyArrival = async () => {
-      if (!tokenParam && !identifierParam) return;
+      if (!tokenParam) return;
       setIsVerifying(true);
       setError('');
 
       try {
-        if (tokenParam) {
-          const res = await fetch('/api/auth/reset-password', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'verify_token', token: tokenParam }),
-          });
-          const data = await res.json();
-          if (res.ok && data.success && data.profile) {
-            setVerifiedAccount(data.profile);
-            setResetToken(tokenParam);
-            setRoleMode(data.profile.role === 'student' ? 'student' : 'faculty');
-            setIsVerifying(false);
-            return;
-          }
-        }
-
-        if (identifierParam) {
-          const res = await fetch('/api/auth/reset-password', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'lookup',
-              identifier: identifierParam,
-              roleMode: searchParams.get('mode') === 'student' ? 'student' : undefined,
-            }),
-          });
-          const data = await res.json();
-          if (res.ok && data.success && data.profile) {
-            setVerifiedAccount(data.profile);
-            setResetToken(data.token || '');
-            setRoleMode(data.profile.role === 'student' ? 'student' : 'faculty');
-            setIsVerifying(false);
-            return;
-          }
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'verify_token', token: tokenParam }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.profile) {
+          setVerifiedAccount(data.profile);
+          setResetToken(tokenParam);
+          setRoleMode(data.profile.role === 'student' ? 'student' : 'faculty');
+        } else if (data.error) {
+          setError(data.error);
         }
       } catch {
-        // Local fallback when offline
-        await db.syncWithDatabase().catch(() => {});
-        const clean = identifierParam.trim().toLowerCase();
-        const cleanUpper = identifierParam.trim().toUpperCase();
-        const localProfile = db.getProfiles().find(
-          (p) =>
-            p.email.toLowerCase() === clean ||
-            (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
-            (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper)
-        );
-        if (localProfile) {
-          setVerifiedAccount({
-            id: localProfile.id,
-            full_name: localProfile.full_name,
-            email: localProfile.email,
-            role: localProfile.role,
-            campus_id: localProfile.campus_id,
-            usn_faculty_id: localProfile.usn_faculty_id,
-          });
-          setRoleMode(localProfile.role === 'student' ? 'student' : 'faculty');
-        }
+        setError('Unable to verify reset session. Please verify your ID and phone number below.');
       } finally {
         setIsVerifying(false);
       }
     };
 
     void verifyArrival();
-  }, [tokenParam, identifierParam, searchParams]);
+  }, [tokenParam]);
 
   const handleLookupAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     const clean = identifier.trim();
+    const cleanPhone = phone.trim();
     if (!clean) {
       setError(
         roleMode === 'student'
           ? 'Please enter your Campus ID or Email ID.'
-          : 'Please enter your Institutional Email ID.'
+          : 'Please enter your Email ID.'
       );
+      return;
+    }
+    if (!cleanPhone) {
+      setError('Please enter your registered phone number.');
       return;
     }
 
@@ -141,7 +107,7 @@ function ResetPasswordContent() {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'lookup', identifier: clean, roleMode }),
+        body: JSON.stringify({ action: 'lookup', identifier: clean, phone: cleanPhone, roleMode }),
       });
       const data = await res.json();
       if (res.ok && data.success && data.profile) {
@@ -151,7 +117,7 @@ function ResetPasswordContent() {
         return;
       }
       if (data.configured !== false) {
-        setError(data.error || 'No matching account found.');
+        setError(data.error || 'Account or phone number verification failed.');
         setIsVerifying(false);
         return;
       }
@@ -174,7 +140,15 @@ function ResetPasswordContent() {
       );
     });
 
-    if (localProfile) {
+    if (!localProfile) {
+      setError(
+        roleMode === 'student'
+          ? 'No student account found with this Campus ID or Email ID.'
+          : 'No faculty account found with this Email ID.'
+      );
+    } else if (!doPhoneNumbersMatch(localProfile.phone, cleanPhone)) {
+      setError('Phone number does not match the registered number for this account.');
+    } else {
       setVerifiedAccount({
         id: localProfile.id,
         full_name: localProfile.full_name,
@@ -183,12 +157,6 @@ function ResetPasswordContent() {
         campus_id: localProfile.campus_id,
         usn_faculty_id: localProfile.usn_faculty_id,
       });
-    } else {
-      setError(
-        roleMode === 'student'
-          ? 'No student account found with this Campus ID or Email ID.'
-          : 'No faculty account found with this Email ID.'
-      );
     }
     setIsVerifying(false);
   };
@@ -221,6 +189,7 @@ function ResetPasswordContent() {
           action: 'confirm',
           token: resetToken || undefined,
           identifier: verifiedAccount?.email || identifier.trim(),
+          phone: phone.trim() || undefined,
           roleMode,
           newPassword,
         }),
@@ -340,9 +309,9 @@ function ResetPasswordContent() {
             /* Step 1: Identify Faculty (Email ID) or Student (Campus ID / Email ID) */
             <div>
               <div className="mb-4">
-                <h2 className="text-xl font-bold text-gray-900 tracking-tight">Verify Your Account</h2>
+                <h2 className="text-xl font-bold text-gray-900 tracking-tight">Verify Your Identity</h2>
                 <p className="text-xs text-gray-500 mt-1">
-                  Faculty can enter their Email ID; Students can enter their Campus ID or Email ID.
+                  Enter your account details and registered phone number to continue.
                 </p>
               </div>
 
@@ -389,6 +358,22 @@ function ResetPasswordContent() {
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
+                      className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Registered Phone Number
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
                       className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                     />
                   </div>

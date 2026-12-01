@@ -5,9 +5,11 @@ import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
+import { doPhoneNumbersMatch } from '@/lib/phoneUtils';
 import {
   Lock,
   Mail,
+  Phone,
   Eye,
   EyeOff,
   ArrowRight,
@@ -35,6 +37,7 @@ function LoginContent() {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotRoleMode, setForgotRoleMode] = useState<'faculty' | 'student'>('faculty');
   const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotPhone, setForgotPhone] = useState('');
   const [forgotError, setForgotError] = useState('');
   const [isCheckingReset, setIsCheckingReset] = useState(false);
 
@@ -73,6 +76,7 @@ function LoginContent() {
   const handleOpenForgotModal = () => {
     setForgotRoleMode(loginRoleMode);
     setForgotIdentifier(emailOrUsn);
+    setForgotPhone('');
     setForgotError('');
     setShowForgotModal(true);
   };
@@ -81,12 +85,17 @@ function LoginContent() {
     e.preventDefault();
     setForgotError('');
     const clean = forgotIdentifier.trim();
+    const cleanPhone = forgotPhone.trim();
     if (!clean) {
       setForgotError(
         forgotRoleMode === 'student'
           ? 'Please enter your Campus ID or Email ID.'
           : 'Please enter your Email ID.'
       );
+      return;
+    }
+    if (!cleanPhone) {
+      setForgotError('Please enter your registered phone number to continue.');
       return;
     }
 
@@ -98,6 +107,7 @@ function LoginContent() {
         body: JSON.stringify({
           action: 'lookup',
           identifier: clean,
+          phone: cleanPhone,
           roleMode: forgotRoleMode,
         }),
       });
@@ -111,7 +121,7 @@ function LoginContent() {
         return;
       }
       if (data.configured !== false) {
-        setForgotError(data.error || 'No matching account found.');
+        setForgotError(data.error || 'Account or phone number verification failed.');
         setIsCheckingReset(false);
         return;
       }
@@ -135,18 +145,24 @@ function LoginContent() {
     });
 
     setIsCheckingReset(false);
-    if (localProfile) {
-      setShowForgotModal(false);
-      router.push(
-        `/reset-password?mode=${forgotRoleMode}&identifier=${encodeURIComponent(clean)}`
-      );
-    } else {
+    if (!localProfile) {
       setForgotError(
         forgotRoleMode === 'student'
           ? 'No student account found matching that Campus ID or Email ID.'
           : 'No faculty account found matching that Email ID.'
       );
+      return;
     }
+
+    if (!doPhoneNumbersMatch(localProfile.phone, cleanPhone)) {
+      setForgotError('Phone number does not match the registered number for this account.');
+      return;
+    }
+
+    setShowForgotModal(false);
+    router.push(
+      `/reset-password?mode=${forgotRoleMode}&identifier=${encodeURIComponent(clean)}&verified=1`
+    );
   };
 
   return (
@@ -385,6 +401,22 @@ function LoginContent() {
                       required
                       value={forgotIdentifier}
                       onChange={(e) => setForgotIdentifier(e.target.value)}
+                      className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Registered Phone Number
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                    <input
+                      type="tel"
+                      required
+                      value={forgotPhone}
+                      onChange={(e) => setForgotPhone(e.target.value)}
                       className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                     />
                   </div>

@@ -5,6 +5,7 @@ import {
   hashPassword,
   verifyPasswordResetToken,
 } from '@/lib/tokenSecurity';
+import { doPhoneNumbersMatch } from '@/lib/phoneUtils';
 
 function parseProfileMeta(avatarUrl?: string | null): Record<string, any> {
   if (!avatarUrl) return {};
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { action, identifier, roleMode, token, newPassword } = body;
+    const { action, identifier, phone, roleMode, token, newPassword } = body;
 
     if (action === 'lookup') {
       if (!identifier || !String(identifier).trim()) {
@@ -102,6 +103,13 @@ export async function POST(req: NextRequest) {
                 ? 'Please enter your Campus ID or Email ID.'
                 : 'Please enter your Email ID.',
           },
+          { status: 400 }
+        );
+      }
+
+      if (!phone || !String(phone).trim()) {
+        return NextResponse.json(
+          { success: false, error: 'Please enter your registered phone number to verify your identity.' },
           { status: 400 }
         );
       }
@@ -123,6 +131,26 @@ export async function POST(req: NextRequest) {
       }
 
       const { profile, campusId } = found;
+      if (!profile.phone) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'No phone number is registered on this account. Please contact your Program Manager.',
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!doPhoneNumbersMatch(profile.phone, String(phone))) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Phone number does not match the registered number for this account.',
+          },
+          { status: 401 }
+        );
+      }
+
       const resetToken = generatePasswordResetToken(profile.id, String(identifier).trim());
 
       return NextResponse.json({
@@ -204,13 +232,18 @@ export async function POST(req: NextRequest) {
           existingMeta = parseProfileMeta(profile.avatar_url);
           resolvedCampusId = getEffectiveCampusId(profile, existingMeta);
         }
-      } else if (identifier) {
+      } else if (identifier && phone) {
         const found = await findMatchingProfile(String(identifier), roleMode);
-        if (found) {
+        if (found && doPhoneNumbersMatch(found.profile.phone, String(phone))) {
           targetProfile = found.profile;
           existingMeta = found.meta;
           resolvedCampusId = found.campusId;
         }
+      } else {
+        return NextResponse.json(
+          { success: false, error: 'Phone number verification is required before resetting password.' },
+          { status: 401 }
+        );
       }
 
       if (!targetProfile) {
