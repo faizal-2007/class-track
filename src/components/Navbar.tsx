@@ -100,33 +100,31 @@ export default function Navbar() {
       </div>
 
       {/* Main Navbar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16 gap-3 lg:gap-5">
           {/* Logo & App Name */}
-          <Link href={getHomeHref()} className="flex items-center gap-3 group">
-            <div className="relative h-12 w-32 sm:w-44 flex items-center">
-              <Image
-                src="/logo.png"
-                alt="Yenepoya School of Engineering & Technology"
-                fill
-                sizes="(max-width: 640px) 120px, 176px"
-                className="object-contain object-left"
-                priority
-              />
-            </div>
-            <div className="hidden md:block pl-3 border-l border-[var(--border-grey)]">
-              <span className="font-extrabold text-base tracking-tight text-[var(--brand-navy)] flex items-center gap-1.5">
-                Class Track
-                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded bg-[#92d40e]/20 text-[#558000] border border-[#92d40e]/40">
+          <Link href={getHomeHref()} className="flex items-center gap-3 shrink-0 group">
+            <Image
+              src="/logo.png"
+              alt="Yenepoya School of Engineering & Technology"
+              width={171}
+              height={53}
+              className="h-10 sm:h-11 w-auto object-contain shrink-0"
+              priority
+            />
+            <div className="hidden lg:flex flex-col justify-center pl-3 border-l border-[var(--border-grey)] shrink-0">
+              <span className="font-extrabold text-[15px] leading-tight tracking-tight text-[var(--brand-navy)] flex items-center gap-1.5 whitespace-nowrap">
+                <span>Class Track</span>
+                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#92d40e]/20 text-[#4e7900] border border-[#92d40e]/40 leading-none">
                   Live
                 </span>
               </span>
               {!curriculumSettings?.is_deleted && curriculumSettings?.partner_name ? (
-                <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
+                <p className="text-[10px] text-gray-500 font-medium whitespace-nowrap mt-0.5">
                   EduTech Partner: <strong className="text-[#1e3a8a]">{curriculumSettings.partner_name}</strong>
                 </p>
               ) : (
-                <p className="text-[10px] text-gray-500 font-medium">
+                <p className="text-[10px] text-gray-500 font-medium whitespace-nowrap mt-0.5">
                   Official Institutional Portal
                 </p>
               )}
@@ -135,36 +133,45 @@ export default function Navbar() {
 
           {/* Desktop Navigation Links */}
           {user && (
-            <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
-              {navLinks.map((item) => {
-                const Icon = item.icon;
-                const isActive = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                      isActive
-                        ? 'bg-[#1e3a8a] text-white shadow-xs'
-                        : 'text-gray-700 hover:text-[#1e3a8a] hover:bg-gray-100'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
+            <nav className="hidden md:flex flex-1 items-center justify-center min-w-0">
+              <div className="flex items-center justify-center gap-1 lg:gap-1.5 xl:gap-2 p-1 rounded-xl bg-gray-50/90 border border-gray-200/80 overflow-x-auto scrollbar-none">
+                {navLinks.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-[11.5px] xl:text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-[#1e3a8a] text-white shadow-xs'
+                          : 'text-gray-700 hover:text-[#1e3a8a] hover:bg-white'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             </nav>
           )}
 
           {/* User profile & logout */}
           {user ? (
-            <div className="flex items-center gap-3">
-              <div className="text-right hidden sm:block">
-                <p className="text-xs font-bold text-[var(--text-dark)] leading-tight">{user.full_name}</p>
-                <div className="flex items-center justify-end gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-mono text-gray-500 uppercase">{user.usn_faculty_id}</span>
-                  <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="text-right hidden sm:block max-w-[170px] xl:max-w-[210px]">
+                <p
+                  className="text-xs font-bold text-[var(--text-dark)] leading-tight truncate"
+                  title={user.full_name}
+                >
+                  {user.full_name}
+                </p>
+                <div className="flex items-center justify-end gap-1.5 mt-0.5 whitespace-nowrap">
+                  {user.usn_faculty_id && (
+                    <span className="text-[10px] font-mono text-gray-500 uppercase">{user.usn_faculty_id}</span>
+                  )}
+                  <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded leading-none ${
                     user.role === 'dean' || user.role === 'admin'
                       ? 'bg-purple-100 text-purple-700' 
                       : user.role === 'sub_admin' || user.role === 'hod'
@@ -192,7 +199,7 @@ export default function Navbar() {
               <button
                 onClick={logout}
                 title="Sign out"
-                className="p-2 rounded-md border border-[var(--border-grey)] text-gray-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+                className="p-2 rounded-lg border border-[var(--border-grey)] text-gray-600 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -200,7 +207,7 @@ export default function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="px-4 py-2 rounded-md bg-[var(--brand-navy)] text-white text-xs font-semibold hover:bg-blue-900 transition-colors"
+              className="px-4 py-2 rounded-lg bg-[var(--brand-navy)] text-white text-xs font-semibold hover:bg-blue-900 transition-colors whitespace-nowrap shrink-0"
             >
               Sign In
             </Link>

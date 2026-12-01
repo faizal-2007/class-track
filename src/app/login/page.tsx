@@ -58,13 +58,13 @@ export default function LoginPage() {
         {/* Left column: Institutional Identity */}
         <div className="flex flex-col justify-center border-b md:border-b-0 md:border-r border-gray-100 pb-6 md:pb-0 md:pr-8">
           <div>
-            <div className="relative h-20 w-56 mb-5">
+            <div className="mb-5">
               <Image
                 src="/logo.png"
                 alt="Yenepoya School of Engineering & Technology"
-                fill
-                sizes="224px"
-                className="object-contain object-left"
+                width={171}
+                height={53}
+                className="h-14 sm:h-16 w-auto object-contain object-left"
                 priority
               />
             </div>
