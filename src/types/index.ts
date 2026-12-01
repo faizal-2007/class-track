@@ -18,6 +18,7 @@ export interface Profile {
   section_name?: string;
   phone?: string;
   password?: string;
+  has_custom_password?: boolean;
   avatar_url?: string;
   created_at: string;
 }

@@ -103,3 +103,62 @@ export function checkRateLimit(key: string, maxAttempts = 5, windowSeconds = 60)
   record.attempts += 1;
   return { allowed: true };
 }
+
+/**
+ * Generates a salted SHA-256 hash for storing user passwords safely in profile metadata
+ */
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.createHash('sha256').update(`${salt}:${password}`).digest('hex');
+  return `${salt}:${hash}`;
+}
+
+/**
+ * Verifies a plaintext password against a stored salted SHA-256 hash
+ */
+export function verifyPasswordHash(password: string, storedHash: string): boolean {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, expectedHash] = storedHash.split(':');
+  if (!salt || !expectedHash) return false;
+  const actualHash = crypto.createHash('sha256').update(`${salt}:${password}`).digest('hex');
+  const expectedBuf = Buffer.from(expectedHash, 'hex');
+  const actualBuf = Buffer.from(actualHash, 'hex');
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+/**
+ * Generates a short-lived signed HMAC token for self-service password reset
+ */
+export function generatePasswordResetToken(profileId: string, identifier: string, ttlMinutes: number = 30): string {
+  const expiresAt = Date.now() + ttlMinutes * 60 * 1000;
+  const nonce = crypto.randomBytes(8).toString('hex');
+  const raw = `${profileId}:${identifier}:${expiresAt}:${nonce}`;
+  const sig = crypto.createHmac('sha256', SECRET_KEY).update(raw).digest('hex');
+  return Buffer.from(JSON.stringify({ id: profileId, i: identifier, e: expiresAt, n: nonce, s: sig })).toString('base64url');
+}
+
+export function verifyPasswordResetToken(token: string): {
+  valid: boolean;
+  profileId?: string;
+  identifier?: string;
+  reason?: string;
+} {
+  try {
+    const decoded = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
+    if (!decoded.id || !decoded.e || !decoded.n || !decoded.s) {
+      return { valid: false, reason: 'Invalid reset token.' };
+    }
+    if (Date.now() > Number(decoded.e)) {
+      return { valid: false, reason: 'Reset session has expired. Please start again.' };
+    }
+    const raw = `${decoded.id}:${decoded.i || ''}:${decoded.e}:${decoded.n}`;
+    const expectedSig = crypto.createHmac('sha256', SECRET_KEY).update(raw).digest('hex');
+    if (decoded.s !== expectedSig) {
+      return { valid: false, reason: 'Invalid or tampered reset token.' };
+    }
+    return { valid: true, profileId: decoded.id, identifier: decoded.i };
+  } catch {
+    return { valid: false, reason: 'Malformed reset token.' };
+  }
+}

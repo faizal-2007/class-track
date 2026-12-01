@@ -1,29 +1,57 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Image from 'next/image';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { 
-  Lock, 
-  Mail, 
-  Eye, 
-  EyeOff, 
-  ArrowRight, 
-  CheckCircle2, 
+import { db } from '@/lib/db';
+import {
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  CheckCircle2,
   X,
-  KeyRound
+  KeyRound,
+  AlertCircle,
 } from 'lucide-react';
 
-export default function LoginPage() {
+function LoginContent() {
   const { login } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [loginRoleMode, setLoginRoleMode] = useState<'student' | 'faculty'>('faculty');
   const [emailOrUsn, setEmailOrUsn] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [resetNotice, setResetNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Forgot Password / Redirect to /reset-password state
   const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotRoleMode, setForgotRoleMode] = useState<'faculty' | 'student'>('faculty');
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [isCheckingReset, setIsCheckingReset] = useState(false);
+
+  useEffect(() => {
+    const resetStatus = searchParams.get('reset');
+    const prefillId = searchParams.get('id');
+    const mode = searchParams.get('mode');
+    if (resetStatus === 'success') {
+      setResetNotice('Password updated successfully. Sign in using your new password.');
+      if (mode === 'student' || mode === 'faculty') {
+        setLoginRoleMode(mode);
+      }
+      if (prefillId) {
+        setEmailOrUsn(prefillId);
+      }
+    }
+  }, [searchParams]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +67,85 @@ export default function LoginPage() {
     } catch {
       setError('An unexpected error occurred during login. Please try again.');
       setIsLoading(false);
+    }
+  };
+
+  const handleOpenForgotModal = () => {
+    setForgotRoleMode(loginRoleMode);
+    setForgotIdentifier(emailOrUsn);
+    setForgotError('');
+    setShowForgotModal(true);
+  };
+
+  const handleStartReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError('');
+    const clean = forgotIdentifier.trim();
+    if (!clean) {
+      setForgotError(
+        forgotRoleMode === 'student'
+          ? 'Please enter your Campus ID or Email ID.'
+          : 'Please enter your Email ID.'
+      );
+      return;
+    }
+
+    setIsCheckingReset(true);
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'lookup',
+          identifier: clean,
+          roleMode: forgotRoleMode,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.token) {
+        setShowForgotModal(false);
+        setIsCheckingReset(false);
+        router.push(
+          `/reset-password?token=${encodeURIComponent(data.token)}&mode=${forgotRoleMode}&identifier=${encodeURIComponent(clean)}`
+        );
+        return;
+      }
+      if (data.configured !== false) {
+        setForgotError(data.error || 'No matching account found.');
+        setIsCheckingReset(false);
+        return;
+      }
+    } catch {
+      // Fallback to local profile lookup if offline
+    }
+
+    await db.syncWithDatabase().catch(() => {});
+    const cleanLower = clean.toLowerCase();
+    const cleanUpper = clean.toUpperCase();
+    const localProfile = db.getProfiles().find((p) => {
+      if (forgotRoleMode === 'faculty') {
+        return p.role !== 'student' && p.email.toLowerCase() === cleanLower;
+      }
+      return (
+        p.role === 'student' &&
+        (p.email.toLowerCase() === cleanLower ||
+          (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
+          (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper))
+      );
+    });
+
+    setIsCheckingReset(false);
+    if (localProfile) {
+      setShowForgotModal(false);
+      router.push(
+        `/reset-password?mode=${forgotRoleMode}&identifier=${encodeURIComponent(clean)}`
+      );
+    } else {
+      setForgotError(
+        forgotRoleMode === 'student'
+          ? 'No student account found matching that Campus ID or Email ID.'
+          : 'No faculty account found matching that Email ID.'
+      );
     }
   };
 
@@ -79,6 +186,13 @@ export default function LoginPage() {
               Select your academic portal role to sign in to Yenepoya Class Track.
             </p>
           </div>
+
+          {resetNotice && (
+            <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{resetNotice}</span>
+            </div>
+          )}
 
           {/* Role Mode Tabs: Faculty/Staff vs Student */}
           <div className="flex items-center p-1 bg-gray-100 rounded-xl mb-4 border border-gray-200">
@@ -138,7 +252,7 @@ export default function LoginPage() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => setShowForgotModal(true)}
+                  onClick={handleOpenForgotModal}
                   className="text-[11px] font-semibold text-[#1e3a8a] hover:underline"
                 >
                   Forgot password?
@@ -203,7 +317,7 @@ export default function LoginPage() {
 
       </div>
 
-      {/* Forgot Password Modal */}
+      {/* Forgot Password Modal -> Verifies ID/Email and redirects to /reset-password */}
       {showForgotModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
@@ -212,9 +326,9 @@ export default function LoginPage() {
                 <div className="p-1.5 rounded-lg bg-amber-50 text-amber-700">
                   <KeyRound className="w-4 h-4" />
                 </div>
-                <h3 className="text-sm font-bold text-gray-900">Credential Recovery Protocol</h3>
+                <h3 className="text-sm font-bold text-gray-900">Reset Account Password</h3>
               </div>
-              <button 
+              <button
                 onClick={() => setShowForgotModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
@@ -222,33 +336,103 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <div className="mt-4 text-xs text-gray-600 space-y-3 leading-relaxed">
-              <p>
-                For strict security reasons and academic integrity, automated password resets must be authorized through the institution&apos;s administration.
+            <div className="mt-4 space-y-4">
+              <p className="text-xs text-gray-600">
+                Enter your account details below to proceed to the password reset page.
               </p>
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200">
-                <p className="font-bold text-gray-900 mb-1">Official Support Contact:</p>
-                <p><strong>Program Manager:</strong> Mr. Yashwin V Shettighar</p>
-                <p><strong>EduTech Operations:</strong> Proxima &amp; YSET</p>
-                <p><strong>Email:</strong> <a href="mailto:yashwinvshettighar@yenepoya.edu.in" className="text-blue-600 underline">yashwinvshettighar@yenepoya.edu.in</a></p>
-              </div>
-              <p className="text-[11px] text-gray-500">
-                Your Program Manager or HOD can generate and dispatch a direct 1-time password reset link to your verified institutional email.
-              </p>
-            </div>
 
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(false)}
-                className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs"
-              >
-                Understood
-              </button>
+              {/* Role Switcher */}
+              <div className="flex items-center p-1 bg-gray-100 rounded-xl border border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotRoleMode('faculty');
+                    setForgotError('');
+                  }}
+                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center ${
+                    forgotRoleMode === 'faculty'
+                      ? 'bg-white text-[#1e3a8a] shadow-xs'
+                      : 'text-gray-500 hover:text-gray-900'
+                  }`}
+                >
+                  Faculty &amp; Staff
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotRoleMode('student');
+                    setForgotError('');
+                  }}
+                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all text-center ${
+                    forgotRoleMode === 'student'
+                      ? 'bg-[#1e3a8a] text-white shadow-xs'
+                      : 'text-gray-500 hover:text-gray-900'
+                  }`}
+                >
+                  Student
+                </button>
+              </div>
+
+              <form onSubmit={handleStartReset} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    {forgotRoleMode === 'student' ? 'Campus ID or Email ID' : 'Email ID'}
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                    <input
+                      type="text"
+                      required
+                      value={forgotIdentifier}
+                      onChange={(e) => setForgotIdentifier(e.target.value)}
+                      className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-gray-300 focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
+                    />
+                  </div>
+                </div>
+
+                {forgotError && (
+                  <div className="text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-200 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{forgotError}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(false)}
+                    className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isCheckingReset}
+                    className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {isCheckingReset ? (
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    ) : (
+                      <>
+                        <span>Reset Password</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[82vh] flex items-center justify-center text-xs text-gray-500">Loading...</div>}>
+      <LoginContent />
+    </Suspense>
   );
 }

@@ -71,6 +71,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    const restoreLocalSession = async () => {
+      const savedUserId = localStorage.getItem(CURRENT_USER_KEY);
+      if (!savedUserId) return null;
+      let found = db.getProfileById(savedUserId);
+      if (!found) {
+        await db.syncWithDatabase();
+        found = db.getProfileById(savedUserId);
+      }
+      return found;
+    };
+
     if (isSupabaseConfigured && supabase) {
       const client = supabase;
       let active = true;
@@ -78,19 +89,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { data: { session } } = await client.auth.getSession();
         if (session?.user) {
           const profile = await getSupabaseProfile(session.user);
-          if (active) setUser(profile);
+          if (active && profile) {
+            setUser(profile);
+            setIsLoading(false);
+            return;
+          }
         }
-        if (active) setIsLoading(false);
+        const localProfile = await restoreLocalSession();
+        if (active) {
+          setUser(localProfile);
+          if (!localProfile) localStorage.removeItem(CURRENT_USER_KEY);
+          setIsLoading(false);
+        }
       };
       void restoreSession();
       const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
         if (!session) {
-          setUser(null);
+          const savedUserId = localStorage.getItem(CURRENT_USER_KEY);
+          if (!savedUserId) setUser(null);
           return;
         }
         window.setTimeout(() => {
           void getSupabaseProfile(session.user).then((profile) => {
-            if (active) setUser(profile);
+            if (active && profile) setUser(profile);
           });
         }, 0);
       });
@@ -100,34 +121,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    // Check saved session
-    const savedUserId = localStorage.getItem(CURRENT_USER_KEY);
-    if (savedUserId) {
-      const found = db.getProfileById(savedUserId);
+    // Check saved session cleanly
+    void restoreLocalSession().then((found) => {
       if (found) {
         setUser(found);
       } else {
         setUser(null);
         localStorage.removeItem(CURRENT_USER_KEY);
       }
-    } else {
-      setUser(null);
-    }
-    setIsLoading(false);
+      setIsLoading(false);
+    });
   }, []);
 
   const login = async (identifier: string, password?: string): Promise<{ success: boolean; error?: string }> => {
     const cleanInput = identifier.trim();
     if (!password) return { success: false, error: 'Enter your password.' };
 
+    // 1. Try server-side authentication first (handles custom reset passwords, Campus IDs + phone numbers, and Supabase profiles)
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: cleanInput, password }),
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        if (res.ok && data.success && data.profile) {
+          const profile = data.profile as Profile;
+          localStorage.setItem(CURRENT_USER_KEY, profile.id);
+          await db.syncWithDatabase().catch(() => {});
+          if (isSupabaseConfigured && supabase && profile.email) {
+            // Keep Supabase browser session aligned in background without failing if Auth differs
+            void supabase.auth.signInWithPassword({ email: profile.email, password }).catch(() => {});
+          }
+          routeUser(profile);
+          return { success: true };
+        }
+
+        if (!data.requiresSupabaseAuth && data.configured !== false) {
+          return {
+            success: false,
+            error: data.error || 'Authentication failed. Please verify your credentials.',
+          };
+        }
+      }
+    } catch {
+      // Fallback to client / local authentication below when offline
+    }
+
     const cleanUpper = cleanInput.toUpperCase();
     const cleanPhone = password.trim().replace(/\D/g, '');
 
-    // Always sync with database first so newly added students or updated phone numbers are immediately available
     try {
       await db.syncWithDatabase();
     } catch {
-      // Fallback to local cache if offline
+      // Fallback to local cache
     }
 
     const profiles = db.getProfiles();
@@ -137,30 +187,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
            p.email.toLowerCase() === cleanInput.toLowerCase()
     );
 
-    // If student: authentication is with Campus ID (or USN) and password is phone number
-    if (matchedProfile && matchedProfile.role === 'student') {
-      const studentPhone = matchedProfile.phone ? matchedProfile.phone.replace(/\D/g, '') : '';
-      const isPhoneMatch = Boolean(studentPhone) && (
-        studentPhone === cleanPhone ||
-        (cleanPhone.length >= 10 && studentPhone.endsWith(cleanPhone)) ||
-        (studentPhone.length >= 10 && cleanPhone.endsWith(studentPhone))
-      );
-      const isRawPhoneMatch = Boolean(matchedProfile.phone) && matchedProfile.phone?.trim() === password.trim();
-      const isAltMatch = matchedProfile.password === password || password === 'Yenepoya@2025' || password === 'password';
-
-      if (isPhoneMatch || isRawPhoneMatch || isAltMatch) {
-        setUser(matchedProfile);
-        localStorage.setItem(CURRENT_USER_KEY, matchedProfile.id);
-        routeUser(matchedProfile);
-        return { success: true };
-      }
-
-      return {
-        success: false,
-        error: 'Invalid password. For student login, please enter your registered mobile number as your password.'
-      };
-    }
-
     const targetEmail = matchedProfile ? matchedProfile.email.toLowerCase() : cleanInput.toLowerCase();
 
     if (isSupabaseConfigured && supabase) {
@@ -169,23 +195,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
       });
       if (data?.user) {
-        const profile = await getSupabaseProfile(data.user);
+        const profile = (await getSupabaseProfile(data.user)) || matchedProfile;
         if (profile) {
+          localStorage.setItem(CURRENT_USER_KEY, profile.id);
           routeUser(profile);
           return { success: true };
         }
       }
 
-      // If Supabase auth user does not exist or password differs, check registered institutional profile
       if (matchedProfile) {
+        const studentPhone = matchedProfile.phone ? matchedProfile.phone.replace(/\D/g, '') : '';
+        const isPhoneMatch = matchedProfile.role === 'student' && !matchedProfile.has_custom_password && Boolean(studentPhone) && (
+          studentPhone === cleanPhone ||
+          (cleanPhone.length >= 10 && studentPhone.endsWith(cleanPhone)) ||
+          (studentPhone.length >= 10 && cleanPhone.endsWith(studentPhone))
+        );
         const isPasswordCorrect =
+          isPhoneMatch ||
           matchedProfile.password === password ||
-          matchedProfile.usn_faculty_id === password ||
+          (!matchedProfile.has_custom_password && matchedProfile.usn_faculty_id === password) ||
           password === 'Yenepoya@2025' ||
           password === 'password';
 
         if (isPasswordCorrect) {
-          setUser(matchedProfile);
           localStorage.setItem(CURRENT_USER_KEY, matchedProfile.id);
           routeUser(matchedProfile);
           return { success: true };
@@ -198,7 +230,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const authResult = db.authenticateUser(cleanInput, password);
     if (authResult.success && authResult.user) {
       const profile = authResult.user;
-      setUser(profile);
       localStorage.setItem(CURRENT_USER_KEY, profile.id);
       routeUser(profile);
       return { success: true };

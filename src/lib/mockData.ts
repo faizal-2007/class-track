@@ -1,14 +1,14 @@
-import { 
-  Profile, 
-  Department, 
-  Course, 
-  Section, 
-  Enrollment, 
-  AcademicCalendarItem, 
-  ClassSession, 
-  AttendanceSession, 
+import {
+  Profile,
+  Department,
+  Course,
+  Section,
+  Enrollment,
+  AcademicCalendarItem,
+  ClassSession,
+  AttendanceSession,
   AttendanceRecord,
-  ProgramDocument 
+  ProgramDocument
 } from '@/types';
 
 // Clean production state - empty departments ready for real creation

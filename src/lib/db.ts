@@ -172,6 +172,7 @@ class DataStore {
               semester,
               section_id,
               section_name,
+              has_custom_password: Boolean(p.has_custom_password || meta.has_custom_password || existing?.has_custom_password),
               password: existing?.password || (p.role === 'student' ? (p.phone || p.usn_faculty_id || 'Yenepoya@2025') : (p.usn_faculty_id || 'Yenepoya@2025')),
               department_ids: deptIds,
             };
@@ -360,7 +361,7 @@ class DataStore {
     }
 
     if (password) {
-      if (profile.role === 'student') {
+      if (profile.role === 'student' && !profile.has_custom_password) {
         const studentPhoneClean = profile.phone ? profile.phone.replace(/\D/g, '') : '';
         const isPhoneMatch = studentPhoneClean && (
           studentPhoneClean === cleanPhone ||
@@ -373,14 +374,14 @@ class DataStore {
         if (!isPhoneMatch && !isRawPhoneMatch && !isStandardMatch) {
           return {
             success: false,
-            error: 'Invalid password. For students, your password is your registered mobile number.'
+            error: 'Invalid password. Please enter your registered phone number or reset your password.'
           };
         }
       } else {
         if (profile.password && profile.password !== password && password !== 'Yenepoya@2025' && password !== 'password') {
           return {
             success: false,
-            error: 'Invalid password. Please check your credentials or contact the Program Manager to reset your password.'
+            error: 'Invalid password. Please verify your credentials or click Forgot password.'
           };
         }
       }
@@ -433,7 +434,7 @@ class DataStore {
     if (updates.department_id !== undefined) dbUpdates.department_id = updates.department_id;
     if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
 
-    // Persist student metadata (year, semester, section, campus_id) or faculty multi-departments
+    // Persist student metadata (year, semester, section, campus_id) or faculty multi-departments, preserving existing meta fields like custom password hash
     const current = this.profiles[index];
     if (
       updates.year !== undefined ||
@@ -443,7 +444,12 @@ class DataStore {
       updates.campus_id !== undefined ||
       updates.department_ids !== undefined
     ) {
+      let existingMeta: Record<string, any> = {};
+      if (current.avatar_url?.startsWith('meta:')) {
+        try { existingMeta = JSON.parse(current.avatar_url.replace('meta:', '')); } catch {}
+      }
       const meta = {
+        ...existingMeta,
         campus_id: current.campus_id || updates.campus_id,
         year: current.year,
         semester: current.semester,
@@ -459,6 +465,18 @@ class DataStore {
       this.dispatchMutation('update', 'profiles', dbUpdates, id);
     }
 
+    return this.profiles[index];
+  }
+
+  updateUserPassword(id: string, newPassword: string): Profile | null {
+    const index = this.profiles.findIndex(p => p.id === id);
+    if (index === -1) return null;
+    this.profiles[index] = {
+      ...this.profiles[index],
+      password: newPassword,
+      has_custom_password: true,
+    };
+    this.saveToStorage('profiles', this.profiles);
     return this.profiles[index];
   }
 
@@ -496,11 +514,11 @@ class DataStore {
         resetLink: ''
       };
     }
-    const resetToken = Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-    const resetLink = `https://classtrack.yenepoya.edu.in/reset-password?token=${resetToken}&email=${encodeURIComponent(email)}`;
+    const origin = this.isClient() ? window.location.origin : '';
+    const resetLink = `${origin}/reset-password?email=${encodeURIComponent(email)}`;
     return {
       success: true,
-      message: `Password reset link generated and dispatched to ${email}.`,
+      message: `Password reset link generated for ${email}.`,
       resetLink,
     };
   }

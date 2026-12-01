@@ -80,6 +80,7 @@ export async function GET() {
         semester: p.semester || meta.semester,
         section_id: p.section_id || meta.section_id,
         section_name: p.section_name || meta.section_name,
+        has_custom_password: Boolean(meta.has_custom_password),
       };
     });
 
