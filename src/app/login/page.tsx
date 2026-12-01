@@ -144,7 +144,7 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-gray-700">
-                  {loginRoleMode === 'student' ? 'Password (Registered Phone Number)' : 'Password'}
+                  Password
                 </label>
                 <button
                   type="button"
@@ -161,7 +161,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={loginRoleMode === 'student' ? 'Enter registered phone number' : 'Enter your account password'}
+                  placeholder="Enter your account password"
                   className="w-full pl-9 pr-10 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
                 <button
