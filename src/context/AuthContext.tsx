@@ -123,21 +123,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const cleanUpper = cleanInput.toUpperCase();
     const cleanPhone = password.trim().replace(/\D/g, '');
 
-    const findMatchedProfile = () => {
-      const profiles = db.getProfiles();
-      return profiles.find(
-        p => (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
-             (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper) ||
-             p.email.toLowerCase() === cleanInput.toLowerCase()
-      );
-    };
-
-    // Always try a quick sync if profile is not yet in local cache so freshly registered students / updated phones work on any device
-    let matchedProfile = findMatchedProfile();
-    if (!matchedProfile) {
+    // Always sync with database first so newly added students or updated phone numbers are immediately available
+    try {
       await db.syncWithDatabase();
-      matchedProfile = findMatchedProfile();
+    } catch {
+      // Fallback to local cache if offline
     }
+
+    const profiles = db.getProfiles();
+    const matchedProfile = profiles.find(
+      p => (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
+           (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper) ||
+           p.email.toLowerCase() === cleanInput.toLowerCase()
+    );
 
     // If student: authentication is with Campus ID (or USN) and password is phone number
     if (matchedProfile && matchedProfile.role === 'student') {

@@ -125,7 +125,7 @@ export default function LoginPage() {
             {/* Identifier Field (Email or Campus ID) */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                {loginRoleMode === 'student' ? 'Campus ID (or USN)' : 'Institutional Email ID (@yenepoya.edu.in)'}
+                {loginRoleMode === 'student' ? 'Campus ID' : 'Institutional Email ID (@yenepoya.edu.in)'}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
@@ -134,15 +134,10 @@ export default function LoginPage() {
                   required
                   value={emailOrUsn}
                   onChange={(e) => setEmailOrUsn(e.target.value)}
-                  placeholder={loginRoleMode === 'student' ? 'e.g. YEN-CS001 or 4YE21CS099' : 'name@yenepoya.edu.in'}
+                  placeholder={loginRoleMode === 'student' ? 'e.g. 42934' : 'name@yenepoya.edu.in'}
                   className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
               </div>
-              {loginRoleMode === 'student' && (
-                <p className="text-[10px] text-gray-400 mt-1">
-                  Students sign in with their Campus ID (e.g. <code>YEN-CS001</code>) and registered phone number.
-                </p>
-              )}
             </div>
 
             {/* Password Field */}
@@ -166,7 +161,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={loginRoleMode === 'student' ? 'Enter 10-digit registered mobile number' : 'Enter your account password'}
+                  placeholder={loginRoleMode === 'student' ? 'Enter registered phone number' : 'Enter your account password'}
                   className="w-full pl-9 pr-10 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
                 <button
