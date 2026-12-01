@@ -24,6 +24,10 @@ export default function AcademicCalendarPage() {
 
   useEffect(() => {
     setCalendarItems(db.getCalendar());
+    const handleSync = () => setCalendarItems(db.getCalendar());
+    window.addEventListener('classtrack_data_synced', handleSync);
+    void db.syncWithDatabase().then(handleSync).catch(() => {});
+    return () => window.removeEventListener('classtrack_data_synced', handleSync);
   }, []);
 
   const handleAddEvent = (e: React.FormEvent) => {

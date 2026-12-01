@@ -246,6 +246,37 @@ export default function FacultyDashboard() {
         </div>
       )}
 
+      {/* Declared Holiday Banner for Today */}
+      {(() => {
+        const todayStr = new Date().toISOString().split('T')[0];
+        const todayHoliday = db
+          .getCalendar()
+          .find((item) => item.type === 'holiday' && item.start_date <= todayStr && todayStr <= (item.end_date || item.start_date));
+        if (!todayHoliday) return null;
+        return (
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Calendar className="w-5 h-5 text-amber-700 shrink-0" />
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                  Declared Institutional Holiday Today
+                </p>
+                <p className="text-xs font-bold">
+                  {todayHoliday.title}
+                  {todayHoliday.description ? ` — ${todayHoliday.description}` : ''}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/faculty/calendar"
+              className="text-xs font-bold text-amber-900 hover:underline shrink-0"
+            >
+              View Calendar
+            </Link>
+          </div>
+        );
+      })()}
+
       {/* Pending On Duty (OD) Approvals */}
       {pendingODs.length > 0 && (
         <div className="bg-amber-50/80 border-2 border-amber-300 rounded-2xl p-5 shadow-xs space-y-4">

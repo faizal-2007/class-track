@@ -125,6 +125,14 @@ export default function ManagerTimetablePage() {
   const [periodStart, setPeriodStart] = useState('2025-08-01');
   const [periodEnd, setPeriodEnd] = useState('2025-12-31');
 
+  // Holidays state & Modal
+  const [holidays, setHolidays] = useState<AcademicCalendarItem[]>([]);
+  const [showHolidayModal, setShowHolidayModal] = useState(false);
+  const [holidayTitle, setHolidayTitle] = useState('');
+  const [holidayStartDate, setHolidayStartDate] = useState(() => toIsoDate(new Date()));
+  const [holidayEndDate, setHolidayEndDate] = useState(() => toIsoDate(new Date()));
+  const [holidayDesc, setHolidayDesc] = useState('');
+
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadLocalState = useCallback(() => {
@@ -141,6 +149,7 @@ export default function ManagerTimetablePage() {
     const allSessions = db.getSessions();
     const allRecs = db.getAllRecords();
     const boundary = db.getSemesterBoundary();
+    const calHolidays = db.getCalendar().filter((item) => item.type === 'holiday');
 
     setClasses(cls);
     setCourses(crs);
@@ -149,6 +158,7 @@ export default function ManagerTimetablePage() {
     setSessions(allSessions);
     setRecords(allRecs);
     setSemesterBoundary(boundary);
+    setHolidays(calHolidays);
 
     if (boundary) {
       setPeriodTitle(boundary.title);
@@ -382,6 +392,37 @@ export default function ManagerTimetablePage() {
     setShowPeriodModal(false);
   };
 
+  const handleOpenDeclareHoliday = (defaultDate?: string) => {
+    const d = defaultDate || toIsoDate(new Date());
+    setHolidayTitle('');
+    setHolidayStartDate(d);
+    setHolidayEndDate(d);
+    setHolidayDesc('');
+    setShowHolidayModal(true);
+  };
+
+  const handleDeclareHoliday = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!holidayTitle.trim() || !holidayStartDate) return;
+    db.addCalendarEvent({
+      title: holidayTitle.trim(),
+      type: 'holiday',
+      start_date: holidayStartDate,
+      end_date: holidayEndDate || holidayStartDate,
+      description: holidayDesc.trim() || undefined,
+    });
+    setShowHolidayModal(false);
+    setHolidayTitle('');
+    setHolidayDesc('');
+    loadLocalState();
+  };
+
+  const handleDeleteHoliday = (id: string, title: string) => {
+    if (!confirm(`Remove declared holiday "${title}"?`)) return;
+    db.deleteCalendarEvent(id);
+    loadLocalState();
+  };
+
   // Available section filter values
   const distinctSections = Array.from(
     new Set(classes.map((c) => c.section_name).filter(Boolean) as string[])
@@ -469,6 +510,14 @@ export default function ManagerTimetablePage() {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#1e3a8a]' : ''}`} />
             <span>Refresh</span>
+          </button>
+
+          <button
+            onClick={() => handleOpenDeclareHoliday()}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-100 transition-colors shadow-2xs"
+          >
+            <Calendar className="w-4 h-4 text-amber-700" />
+            <span>Declare Holiday</span>
           </button>
 
           <button
@@ -644,6 +693,9 @@ export default function ManagerTimetablePage() {
           const dayDateStr = toIsoDate(dayDate);
           const isToday = dayDateStr === todayIso;
           const dayDateLabel = dayDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+          const dayHoliday = holidays.find(
+            (h) => h.start_date <= dayDateStr && dayDateStr <= (h.end_date || h.start_date)
+          );
 
           const dayClasses = filteredClasses
             .filter((c) => {
@@ -659,25 +711,38 @@ export default function ManagerTimetablePage() {
             <div
               key={day.value}
               className={`bg-white rounded-2xl border overflow-hidden shadow-xs flex flex-col ${
-                isToday ? 'border-[#1e3a8a] ring-1 ring-[#1e3a8a]/20' : 'border-[var(--border-grey)]'
+                dayHoliday
+                  ? 'border-amber-300 ring-1 ring-amber-200'
+                  : isToday
+                  ? 'border-[#1e3a8a] ring-1 ring-[#1e3a8a]/20'
+                  : 'border-[var(--border-grey)]'
               }`}
             >
               <div className={`px-4 py-3 border-b flex items-center justify-between ${
-                isToday ? 'bg-blue-50/70 border-blue-100' : 'bg-gray-50/90 border-gray-100'
+                dayHoliday
+                  ? 'bg-amber-50/90 border-amber-200'
+                  : isToday
+                  ? 'bg-blue-50/70 border-blue-100'
+                  : 'bg-gray-50/90 border-gray-100'
               }`}>
                 <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-[#1e3a8a]" />
+                  <Calendar className={`w-4 h-4 ${dayHoliday ? 'text-amber-700' : 'text-[#1e3a8a]'}`} />
                   <div>
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-800">
                         {day.label}
                       </h3>
-                      <span className="text-[11px] font-bold text-[#1e3a8a]">
+                      <span className={`text-[11px] font-bold ${dayHoliday ? 'text-amber-800' : 'text-[#1e3a8a]'}`}>
                         • {dayDateLabel}
                       </span>
                       {isToday && (
                         <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-[#92d40e] text-black">
                           Today
+                        </span>
+                      )}
+                      {dayHoliday && (
+                        <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500 text-white">
+                          Holiday
                         </span>
                       )}
                     </div>
@@ -686,20 +751,52 @@ export default function ManagerTimetablePage() {
                     {dayClasses.length} {dayClasses.length === 1 ? 'Slot' : 'Slots'}
                   </span>
                 </div>
-                <button
-                  onClick={() => {
-                    handleOpenAddSlot(day.value);
-                    setSlotDate(dayDateStr);
-                  }}
-                  className="text-[11px] font-bold text-[#1e3a8a] hover:underline flex items-center gap-1"
-                  title={`Add slot on ${day.label} (${dayDateLabel})`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {!dayHoliday && (
+                    <button
+                      onClick={() => handleOpenDeclareHoliday(dayDateStr)}
+                      className="text-[10px] font-bold text-amber-700 hover:underline"
+                      title={`Declare holiday on ${dayDateLabel}`}
+                    >
+                      Holiday
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      handleOpenAddSlot(day.value);
+                      setSlotDate(dayDateStr);
+                    }}
+                    className="text-[11px] font-bold text-[#1e3a8a] hover:underline flex items-center gap-1"
+                    title={`Add slot on ${day.label} (${dayDateLabel})`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
               </div>
 
               <div className="p-3.5 space-y-3 flex-1">
+                {dayHoliday && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                        Declared Institutional Holiday
+                      </p>
+                      <p className="text-xs font-bold mt-0.5">{dayHoliday.title}</p>
+                      {dayHoliday.description && (
+                        <p className="text-[11px] text-amber-800 mt-0.5">{dayHoliday.description}</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => handleDeleteHoliday(dayHoliday.id, dayHoliday.title)}
+                      className="p-1 text-amber-600 hover:text-red-600 rounded shrink-0"
+                      title="Remove holiday"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 {dayClasses.length === 0 ? (
                   <div className="py-8 text-center text-gray-400">
                     <Clock className="w-6 h-6 text-gray-300 mx-auto mb-1.5" />
@@ -813,6 +910,71 @@ export default function ManagerTimetablePage() {
             </div>
           );
         })}
+      </div>
+
+      {/* Declared Holidays Summary */}
+      <div className="bg-white rounded-xl border border-[var(--border-grey)] p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-amber-50 text-amber-700">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-gray-900">
+                Declared Holidays ({holidays.length})
+              </h2>
+              <p className="text-[11px] text-gray-500">
+                Holidays declared by the Program Manager are shown on the timetable and across faculty and student portals.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => handleOpenDeclareHoliday()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Declare Holiday</span>
+          </button>
+        </div>
+
+        {holidays.length === 0 ? (
+          <p className="text-xs text-gray-400 py-3 text-center">
+            No holidays declared for this semester yet.
+          </p>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {holidays.map((h) => (
+              <div
+                key={h.id}
+                className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-200 text-amber-950">
+                      Holiday
+                    </span>
+                    <span className="text-[11px] font-mono font-bold text-amber-900">
+                      {h.start_date === h.end_date || !h.end_date
+                        ? formatShortDate(h.start_date)
+                        : `${formatShortDate(h.start_date)} – ${formatShortDate(h.end_date)}`}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-gray-900 mt-1.5 truncate">{h.title}</p>
+                  {h.description && (
+                    <p className="text-[11px] text-gray-600 mt-0.5 line-clamp-2">{h.description}</p>
+                  )}
+                </div>
+                <button
+                  onClick={() => handleDeleteHoliday(h.id, h.title)}
+                  className="p-1 text-gray-400 hover:text-red-600 rounded shrink-0"
+                  title="Remove declared holiday"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Engaged Faculty Sessions Ledger Across Entire Semester Period */}
@@ -1235,6 +1397,102 @@ export default function ManagerTimetablePage() {
                   className="px-4 py-2 text-xs font-bold text-white bg-[#1e3a8a] hover:bg-blue-900 rounded-lg shadow-xs"
                 >
                   Save Semester Period
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Declare Holiday Modal */}
+      {showHolidayModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-amber-50 text-amber-700">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <h3 className="text-base font-bold text-gray-900">Declare Institutional Holiday</h3>
+              </div>
+              <button onClick={() => setShowHolidayModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleDeclareHoliday} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Holiday Name / Occasion
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={holidayTitle}
+                  onChange={(e) => setHolidayTitle(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={holidayStartDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHolidayStartDate(val);
+                      if (!holidayEndDate || holidayEndDate < val) {
+                        setHolidayEndDate(val);
+                      }
+                    }}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    End Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={holidayEndDate}
+                    min={holidayStartDate}
+                    onChange={(e) => setHolidayEndDate(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Notice / Remarks (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={holidayDesc}
+                  onChange={(e) => setHolidayDesc(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border rounded-lg border-gray-300 focus:outline-hidden focus:border-[#1e3a8a]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowHolidayModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold text-black bg-[#92d40e] hover:bg-[#85c20c] rounded-lg shadow-xs"
+                >
+                  Declare Holiday
                 </button>
               </div>
             </form>

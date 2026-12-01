@@ -379,6 +379,25 @@ export default function StudentDashboard() {
               </span>
             </div>
 
+            {(() => {
+              const todayStr = new Date().toISOString().split('T')[0];
+              const todayHoliday = db
+                .getCalendar()
+                .find((item) => item.type === 'holiday' && item.start_date <= todayStr && todayStr <= (item.end_date || item.start_date));
+              if (!todayHoliday) return null;
+              return (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs">
+                  <p className="font-black text-[10px] uppercase tracking-wider text-amber-700">
+                    Declared Holiday Today
+                  </p>
+                  <p className="font-bold mt-0.5">{todayHoliday.title}</p>
+                  {todayHoliday.description && (
+                    <p className="text-[11px] text-amber-800 mt-0.5">{todayHoliday.description}</p>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="space-y-2.5">
               {classes.length === 0 ? (
                 <p className="text-xs text-gray-500 py-4 text-center">No scheduled lectures in your semester timetable yet.</p>
