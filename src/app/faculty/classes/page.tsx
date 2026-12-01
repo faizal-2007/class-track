@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
-import { ClassSession, Section, Course } from '@/types';
+import { ClassSession, Section, AttendanceSession } from '@/types';
 import { 
   ArrowLeft, 
   Plus, 
@@ -12,34 +12,43 @@ import {
   MapPin, 
   Calendar, 
   Repeat, 
-  BookOpen,
-  QrCode
+  QrCode,
+  Radio,
+  CheckCircle2
 } from 'lucide-react';
 
 export default function FacultyClassesPage() {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
+  const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Form states
   const [sectionId, setSectionId] = useState('');
   const [room, setRoom] = useState('LH-302');
-  const [classDate, setClassDate] = useState('2024-11-25');
+  const [classDate, setClassDate] = useState('');
   const [startTime, setStartTime] = useState('09:30');
   const [endTime, setEndTime] = useState('10:30');
   const [isRecurring, setIsRecurring] = useState(true);
   const [topic, setTopic] = useState('');
 
+  const refreshSchedule = React.useCallback(() => {
+    if (!user) return;
+    setClasses(db.getClasses(user.id));
+    const allSections = db.getSections();
+    setSections(allSections);
+    setSessions(db.getSessions());
+    if (allSections.length > 0 && !sectionId) setSectionId(allSections[0].id);
+  }, [user, sectionId]);
+
   useEffect(() => {
     setClassDate(new Date().toISOString().split('T')[0]);
-    if (user) {
-      setClasses(db.getClasses(user.id));
-      const allSections = db.getSections();
-      setSections(allSections);
-      if (allSections.length > 0) setSectionId(allSections[0].id);
-    }
-  }, [user]);
+    refreshSchedule();
+    void db.syncWithDatabase().then(refreshSchedule).catch(() => {});
+    window.addEventListener('classtrack_data_synced', refreshSchedule);
+    return () => window.removeEventListener('classtrack_data_synced', refreshSchedule);
+  }, [refreshSchedule]);
 
   const handleAddClass = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,54 +110,77 @@ export default function FacultyClassesPage() {
         </div>
 
         <div className="divide-y divide-gray-100">
-          {classes.map((cls) => (
-            <div key={cls.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/50 transition-colors">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                    {cls.course_code}
-                  </span>
-                  <span className="text-xs font-bold text-gray-900">{cls.course_name}</span>
-                  {cls.is_recurring && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
-                      <Repeat className="w-2.5 h-2.5" /> Weekly Recurring
-                    </span>
-                  )}
-                </div>
-                
-                <p className="text-xs text-gray-600 font-medium">
-                  {cls.section_name} • Topic: <em>{cls.topic || 'General Lecture Session'}</em>
-                </p>
-
-                <div className="flex items-center gap-4 text-xs text-gray-500 pt-1">
-                  <span className="flex items-center gap-1 font-mono font-medium">
-                    <Clock className="w-3.5 h-3.5 text-gray-400" />
-                    {cls.start_time} - {cls.end_time}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                    {cls.room}
-                  </span>
-                  {cls.day_of_week !== undefined && (
-                    <span className="flex items-center gap-1 text-[11px] text-gray-400">
-                      <Calendar className="w-3 h-3 text-gray-400" />
-                      Every {dayNames[cls.day_of_week]}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="shrink-0">
-                <Link
-                  href={`/faculty/classes/${cls.id}/session`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#92d40e] text-black font-bold text-xs hover:bg-[#85c20c] transition-colors shadow-xs"
-                >
-                  <QrCode className="w-3.5 h-3.5" />
-                  <span>Start Attendance</span>
-                </Link>
-              </div>
+          {classes.length === 0 ? (
+            <div className="p-8 text-center text-xs text-gray-500">
+              No timetable lectures scheduled yet. Classes added by the Program Manager will appear here automatically.
             </div>
-          ))}
+          ) : (
+            classes.map((cls) => {
+              const clsSessions = sessions.filter(s => s.class_id === cls.id);
+              const liveSession = clsSessions.find(s => s.is_active && new Date(s.expires_at).getTime() > Date.now());
+              return (
+                <div key={cls.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/50 transition-colors">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                        {cls.course_code}
+                      </span>
+                      <span className="text-xs font-bold text-gray-900">{cls.course_name}</span>
+                      {cls.is_recurring && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                          <Repeat className="w-2.5 h-2.5" /> Weekly Recurring
+                        </span>
+                      )}
+                      {liveSession ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-white bg-emerald-600 px-2 py-0.5 rounded-full animate-pulse">
+                          <Radio className="w-2.5 h-2.5" /> Live Session ({liveSession.numeric_code})
+                        </span>
+                      ) : clsSessions.length > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#1e3a8a] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" /> {clsSessions.length} Engaged This Sem
+                        </span>
+                      ) : null}
+                    </div>
+                    
+                    <p className="text-xs text-gray-600 font-medium">
+                      {cls.section_name} • Topic: <em>{cls.topic || 'General Lecture Session'}</em>
+                    </p>
+
+                    <div className="flex items-center gap-4 text-xs text-gray-500 pt-1">
+                      <span className="flex items-center gap-1 font-mono font-medium">
+                        <Clock className="w-3.5 h-3.5 text-gray-400" />
+                        {cls.start_time} - {cls.end_time}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                        {cls.room}
+                      </span>
+                      {cls.day_of_week !== undefined && (
+                        <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                          <Calendar className="w-3 h-3 text-gray-400" />
+                          Every {dayNames[cls.day_of_week]}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    <Link
+                      href={`/faculty/classes/${cls.id}/session`}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-bold text-xs transition-colors shadow-xs ${
+                        liveSession
+                          ? 'bg-[#1e3a8a] text-white hover:bg-blue-900'
+                          : 'bg-[#92d40e] text-black hover:bg-[#85c20c]'
+                      }`}
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>{liveSession ? 'Manage Live QR' : 'Start Attendance'}</span>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 

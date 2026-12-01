@@ -43,9 +43,10 @@ export default function Navbar() {
     if (role === 'program_manager') {
       return [
         { label: 'Manager Hub', href: '/manager', icon: ShieldCheck },
-        { label: 'Faculty Directory', href: '/manager/faculty', icon: Users },
+        { label: 'Faculty', href: '/manager/faculty', icon: Users },
         { label: 'Students', href: '/manager/students', icon: BookOpen },
         { label: 'Subjects & Teachers', href: '/manager/subjects', icon: BookOpen },
+        { label: 'Timetable', href: '/manager/timetable', icon: Calendar },
         { label: 'OD & Leaves', href: '/manager/approvals', icon: Award },
         { label: 'Password Reset', href: '/manager/resets', icon: RefreshCw },
       ];

@@ -93,6 +93,8 @@ export interface ClassSession {
   section_name?: string;
   course_code?: string;
   course_name?: string;
+  semester?: number;
+  department_id?: string;
   faculty_id: string;
   faculty_name?: string;
   room: string;

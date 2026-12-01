@@ -6,13 +6,21 @@ import { supabaseAdmin, isServerSupabaseConfigured } from '@/lib/supabaseServer'
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { classId, durationMinutes = 5, allowLate = true, lateThresholdMinutes = 5, refreshInterval = 15 } = body;
+    const {
+      classId,
+      durationMinutes = 5,
+      allowLate = true,
+      lateThresholdMinutes = 5,
+      refreshInterval = 15,
+      classData,
+      sectionData,
+    } = body;
 
     if (!classId) {
       return NextResponse.json({ error: 'Class ID is required.' }, { status: 400 });
     }
 
-    let classItem = db.getClassById(classId);
+    let classItem = classData || db.getClassById(classId);
     if (!classItem && isServerSupabaseConfigured && supabaseAdmin) {
       const { data } = await supabaseAdmin.from('classes').select('*').eq('id', classId).maybeSingle();
       if (data) classItem = data as any;
@@ -34,9 +42,26 @@ export async function POST(request: Request) {
       refresh_interval_seconds: Number(refreshInterval),
     });
 
-    // Also persist directly to Supabase if configured
+    // Also persist directly to Supabase if configured (ensure section -> class -> attendance_session exist)
     if (isServerSupabaseConfigured && supabaseAdmin) {
       try {
+        if (classItem.section_id) {
+          const { data: dbSection } = await supabaseAdmin
+            .from('sections')
+            .select('id')
+            .eq('id', classItem.section_id)
+            .maybeSingle();
+          if (!dbSection && sectionData) {
+            await supabaseAdmin.from('sections').insert({
+              id: sectionData.id || classItem.section_id,
+              course_id: sectionData.course_id,
+              name: sectionData.name || 'Section A',
+              semester: Number(sectionData.semester) || 1,
+              academic_year: sectionData.academic_year || '2025-26',
+            });
+          }
+        }
+
         // Ensure class exists in Supabase classes table first to prevent foreign key errors
         const { data: dbClass } = await supabaseAdmin.from('classes').select('id').eq('id', classId).maybeSingle();
         if (!dbClass) {
@@ -44,12 +69,12 @@ export async function POST(request: Request) {
             id: classItem.id,
             section_id: classItem.section_id,
             faculty_id: classItem.faculty_id,
-            room: classItem.room,
-            class_date: classItem.class_date,
-            start_time: classItem.start_time,
-            end_time: classItem.end_time,
-            is_recurring: classItem.is_recurring ?? false,
-            day_of_week: classItem.day_of_week ?? null,
+            room: classItem.room || 'Lecture Hall LH-101',
+            class_date: classItem.class_date || new Date().toISOString().split('T')[0],
+            start_time: classItem.start_time || '09:00',
+            end_time: classItem.end_time || '10:00',
+            is_recurring: classItem.is_recurring ?? true,
+            day_of_week: classItem.day_of_week ?? new Date().getDay(),
             topic: classItem.topic || null,
           });
         }

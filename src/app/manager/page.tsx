@@ -19,7 +19,8 @@ import {
   UploadCloud,
   Download,
   Eye,
-  Award
+  Award,
+  Calendar
 } from 'lucide-react';
 import { ProgramDocument } from '@/types';
 
@@ -225,6 +226,22 @@ export default function ProgramManagerDashboard() {
           </h3>
           <p className="text-xs text-gray-500 mt-1 leading-relaxed">
             Create, edit, or delete subjects and assign specific teachers to each subject for the academic semester.
+          </p>
+        </Link>
+
+        <Link
+          href="/manager/timetable"
+          className="bg-white p-6 rounded-2xl border border-[var(--border-grey)] hover:border-[#1e3a8a] transition-all shadow-xs group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-cyan-50 text-[#1e3a8a] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#1e3a8a] flex items-center justify-between">
+            <span>Academic Timetable &amp; Sessions</span>
+            <ArrowRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Create weekly semester timetables and view live and completed sessions engaged by faculty across the semester.
           </p>
         </Link>
 

@@ -381,31 +381,70 @@ export default function StudentDashboard() {
 
             <div className="space-y-2.5">
               {classes.length === 0 ? (
-                <p className="text-xs text-gray-500 py-4 text-center">No scheduled lectures for today.</p>
+                <p className="text-xs text-gray-500 py-4 text-center">No scheduled lectures in your semester timetable yet.</p>
               ) : (
-                classes.map((cls) => (
-                  <div key={cls.id} className="p-3 rounded-xl border border-gray-100 bg-gray-50/30 hover:border-[#1e3a8a]/40 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold font-mono text-[#1e3a8a]">
-                          {cls.course_code}
+                classes.map((cls) => {
+                  const liveSession = db.getActiveSessionForClass(cls.id);
+                  const engagedCount = db.getSessions(cls.id).length;
+                  const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                  const dayLabel = cls.day_of_week !== undefined ? dayLabels[cls.day_of_week] : null;
+                  return (
+                    <div
+                      key={cls.id}
+                      className={`p-3 rounded-xl border transition-colors ${
+                        liveSession
+                          ? 'border-[#92d40e] bg-emerald-50/40 ring-1 ring-[#92d40e]/30'
+                          : 'border-gray-100 bg-gray-50/30 hover:border-[#1e3a8a]/40'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-bold font-mono text-[#1e3a8a]">
+                              {cls.course_code}
+                            </span>
+                            {dayLabel && (
+                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-blue-50 text-[#1e3a8a]">
+                                {dayLabel}
+                              </span>
+                            )}
+                            {liveSession && (
+                              <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-emerald-600 text-white animate-pulse">
+                                LIVE NOW
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-xs font-bold text-gray-900 mt-0.5">{cls.course_name}</h4>
+                        </div>
+                        <span className="text-[11px] font-mono font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded shrink-0">
+                          {cls.start_time} - {cls.end_time}
                         </span>
-                        <h4 className="text-xs font-bold text-gray-900">{cls.course_name}</h4>
                       </div>
-                      <span className="text-[11px] font-mono font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">
-                        {cls.start_time} - {cls.end_time}
-                      </span>
-                    </div>
 
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-gray-500 pt-1.5 border-t border-gray-100">
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-gray-400" />
-                        {cls.room}
-                      </span>
-                      <span>Faculty: <strong>{cls.faculty_name}</strong></span>
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-gray-500 pt-1.5 border-t border-gray-100">
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-gray-400" />
+                          {cls.room}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span>Faculty: <strong>{cls.faculty_name}</strong></span>
+                          {liveSession ? (
+                            <Link
+                              href="/student/scan"
+                              className="px-2 py-0.5 rounded bg-[#92d40e] text-black font-extrabold text-[10px] hover:bg-[#85c20c]"
+                            >
+                              Scan QR
+                            </Link>
+                          ) : engagedCount > 0 ? (
+                            <span className="text-[10px] text-emerald-700 font-semibold">
+                              • {engagedCount} Engaged
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

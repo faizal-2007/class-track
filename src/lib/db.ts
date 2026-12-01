@@ -1023,21 +1023,47 @@ class DataStore {
     }
 
     if (student_id) {
+      const student = this.profiles.find(p => p.id === student_id);
       const enrolledSectionIds = this.enrollments
         .filter(e => e.student_id === student_id)
         .map(e => e.section_id);
-      list = list.filter(c => enrolledSectionIds.includes(c.section_id));
+      const stuSem = student?.semester ? parseSemesterNumber(student.semester) : undefined;
+      const stuSecName = student?.section_name?.trim().toLowerCase();
+      const stuDeptId = student?.department_id;
+
+      list = list.filter(c => {
+        if (enrolledSectionIds.includes(c.section_id)) return true;
+        const sec = this.sections.find(s => s.id === c.section_id);
+        if (!sec) return false;
+        const course = this.courses.find(cr => cr.id === sec.course_id);
+        const classSem = sec.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
+        const matchSem = !stuSem || !classSem || classSem === stuSem;
+        const secNameLower = sec.name?.trim().toLowerCase();
+        const matchSection =
+          !stuSecName ||
+          !secNameLower ||
+          secNameLower === 'all' ||
+          secNameLower === 'common' ||
+          secNameLower === stuSecName ||
+          secNameLower.includes(stuSecName) ||
+          stuSecName.includes(secNameLower);
+        const matchDept = !stuDeptId || !course?.department_id || course.department_id === stuDeptId;
+        return matchSem && matchSection && matchDept;
+      });
     }
 
     return list.map(c => {
       const sec = this.sections.find(s => s.id === c.section_id);
       const course = this.courses.find(cr => cr.id === sec?.course_id);
       const fac = this.profiles.find(p => p.id === c.faculty_id);
+      const semNum = sec?.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
       return {
         ...c,
         section_name: sec?.name,
         course_code: course?.code,
         course_name: course?.name,
+        semester: semNum,
+        department_id: course?.department_id,
         faculty_name: fac?.full_name,
       };
     });
@@ -1049,13 +1075,87 @@ class DataStore {
     const sec = this.sections.find(s => s.id === c.section_id);
     const course = this.courses.find(cr => cr.id === sec?.course_id);
     const fac = this.profiles.find(p => p.id === c.faculty_id);
+    const semNum = sec?.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
     return {
       ...c,
       section_name: sec?.name,
       course_code: course?.code,
       course_name: course?.name,
+      semester: semNum,
+      department_id: course?.department_id,
       faculty_name: fac?.full_name,
     };
+  }
+
+  updateClass(id: string, updates: Partial<ClassSession>): ClassSession | null {
+    const idx = this.classes.findIndex(c => c.id === id);
+    if (idx === -1) return null;
+    this.classes[idx] = { ...this.classes[idx], ...updates };
+    this.saveToStorage('classes', this.classes);
+
+    const dbUpdates: Record<string, any> = {};
+    if (updates.section_id !== undefined) dbUpdates.section_id = updates.section_id;
+    if (updates.faculty_id !== undefined) dbUpdates.faculty_id = updates.faculty_id;
+    if (updates.room !== undefined) dbUpdates.room = updates.room;
+    if (updates.class_date !== undefined) dbUpdates.class_date = updates.class_date;
+    if (updates.start_time !== undefined) dbUpdates.start_time = updates.start_time;
+    if (updates.end_time !== undefined) dbUpdates.end_time = updates.end_time;
+    if (updates.is_recurring !== undefined) dbUpdates.is_recurring = updates.is_recurring;
+    if (updates.day_of_week !== undefined) dbUpdates.day_of_week = updates.day_of_week;
+    if (updates.topic !== undefined) dbUpdates.topic = updates.topic || null;
+
+    if (Object.keys(dbUpdates).length > 0) {
+      this.dispatchMutation('update', 'classes', dbUpdates, id);
+    }
+    return this.classes[idx];
+  }
+
+  deleteClass(id: string): boolean {
+    const prev = this.classes.length;
+    this.classes = this.classes.filter(c => c.id !== id);
+    if (this.classes.length !== prev) {
+      this.saveToStorage('classes', this.classes);
+      this.dispatchMutation('delete', 'classes', undefined, id);
+      return true;
+    }
+    return false;
+  }
+
+  getSessions(classId?: string): AttendanceSession[] {
+    let list = [...this.sessions];
+    if (classId) {
+      list = list.filter(s => s.class_id === classId);
+    }
+    return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  getSemesterBoundary(): AcademicCalendarItem | null {
+    return this.calendar.find(c => c.type === 'semester_boundary') || null;
+  }
+
+  saveSemesterBoundary(params: { title: string; start_date: string; end_date: string; description?: string }): AcademicCalendarItem {
+    const existing = this.calendar.find(c => c.type === 'semester_boundary');
+    if (existing) {
+      existing.title = params.title;
+      existing.start_date = params.start_date;
+      existing.end_date = params.end_date;
+      existing.description = params.description;
+      this.saveToStorage('calendar', this.calendar);
+      this.dispatchMutation('update', 'academic_calendar', {
+        title: params.title,
+        start_date: params.start_date,
+        end_date: params.end_date,
+        description: params.description || null,
+      }, existing.id);
+      return existing;
+    }
+    return this.addCalendarEvent({
+      title: params.title,
+      type: 'semester_boundary',
+      start_date: params.start_date,
+      end_date: params.end_date,
+      description: params.description,
+    });
   }
 
   addClass(classData: Omit<ClassSession, 'id'>): ClassSession {
@@ -1329,23 +1429,39 @@ class DataStore {
 
   ensureClassForCourse(courseId: string, facultyId: string): ClassSession {
     const course = this.courses.find(c => c.id === courseId);
-    let section = this.sections.find(s => s.course_id === courseId);
-    if (!section) {
-      section = this.addSection(courseId, 'Section A', course?.semester ? Number(course.semester) : 1, '2025-26');
-    }
-    
-    const existingClass = this.classes.find(cls => cls.section_id === section?.id && cls.faculty_id === facultyId);
-    if (existingClass) return existingClass;
+    const courseSections = this.sections.filter(s => s.course_id === courseId);
+    const courseSectionIds = new Set(courseSections.map(s => s.id));
 
+    // Prefer an existing timetable slot scheduled by Program Manager for this faculty & subject
+    const todayDay = new Date().getDay();
+    const existingForFaculty =
+      this.classes.find(cls => courseSectionIds.has(cls.section_id) && cls.faculty_id === facultyId && cls.day_of_week === todayDay) ||
+      this.classes.find(cls => courseSectionIds.has(cls.section_id) && cls.faculty_id === facultyId) ||
+      this.classes.find(cls => courseSectionIds.has(cls.section_id));
+    if (existingForFaculty) return existingForFaculty;
+
+    let section = courseSections[0];
+    if (!section) {
+      section = this.addSection(
+        courseId,
+        'Section A',
+        course?.semester ? parseSemesterNumber(course.semester, course.code) : 1,
+        this.curriculumSettings.academic_year || '2025-26'
+      );
+    }
+
+    const now = new Date();
+    const startH = String(now.getHours()).padStart(2, '0');
+    const endH = String((now.getHours() + 1) % 24).padStart(2, '0');
     const newClass = this.addClass({
       section_id: section.id,
       faculty_id: facultyId,
       room: 'Lecture Hall LH-101',
-      class_date: new Date().toISOString().split('T')[0],
-      start_time: '09:00',
-      end_time: '10:00',
+      class_date: now.toISOString().split('T')[0],
+      start_time: `${startH}:00`,
+      end_time: `${endH}:00`,
       is_recurring: true,
-      day_of_week: new Date().getDay(),
+      day_of_week: now.getDay(),
       topic: course?.name || 'Academic Class Lecture',
     });
 

@@ -128,6 +128,10 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
   const handleStartSession = async () => {
     setIsLoading(true);
     try {
+      const currentCls = classItem || db.getClassById(classId);
+      const currentSec = currentCls
+        ? db.getSections().find(s => s.id === currentCls.section_id)
+        : undefined;
       const res = await fetch('/api/session/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -137,6 +141,8 @@ export default function FacultySessionPage({ params }: SessionPageProps) {
           allowLate,
           lateThresholdMinutes,
           refreshInterval: 15,
+          classData: currentCls,
+          sectionData: currentSec,
         }),
       });
       const data = await res.json();
