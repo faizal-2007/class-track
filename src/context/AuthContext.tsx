@@ -23,6 +23,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
+  const hydrateProfileMeta = (row: any): Profile => {
+    let meta: Record<string, any> = {};
+    if (row.avatar_url?.startsWith('meta:')) {
+      try { meta = JSON.parse(row.avatar_url.replace('meta:', '')); } catch {}
+    } else if (row.avatar_url?.startsWith('campus_id:')) {
+      meta.campus_id = row.avatar_url.replace('campus_id:', '');
+    } else if (row.avatar_url?.startsWith('dept_ids:')) {
+      try { meta.department_ids = JSON.parse(row.avatar_url.replace('dept_ids:', '')); } catch {}
+    }
+    const existing = db.getProfileById(row.id) || db.getProfiles().find(p => p.email.toLowerCase() === String(row.email || '').toLowerCase());
+    return {
+      ...row,
+      campus_id: row.campus_id || meta.campus_id || existing?.campus_id,
+      department_ids: row.department_ids || meta.department_ids || existing?.department_ids,
+      year: row.year || meta.year || existing?.year,
+      academic_year: row.academic_year || meta.academic_year || existing?.academic_year,
+      semester: row.semester || meta.semester || existing?.semester,
+      section_id: row.section_id || meta.section_id || existing?.section_id,
+      section_name: row.section_name || meta.section_name || existing?.section_name,
+      has_custom_password: Boolean(meta.has_custom_password || existing?.has_custom_password),
+    } as Profile;
+  };
+
   const getSupabaseProfile = async (userObj: { id: string; email?: string; user_metadata?: Record<string, unknown>; created_at?: string }): Promise<Profile | null> => {
     if (supabase) {
       try {
@@ -31,7 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .select('id,email,full_name,role,usn_faculty_id,department_id,phone,avatar_url,created_at')
           .eq('id', userObj.id)
           .maybeSingle();
-        if (!error && data) return data as Profile;
+        if (!error && data) return hydrateProfileMeta(data);
       } catch {
         // Fall back below if table not yet created
       }

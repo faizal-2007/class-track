@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
 import { AttendanceRecord } from '@/types';
+import { parseSemesterNumber } from '@/lib/semesterUtils';
 import { 
   ArrowLeft, 
   Calendar, 
@@ -27,16 +28,41 @@ export default function StudentHistoryPage() {
   const { user } = useAuth();
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [selectedSem, setSelectedSem] = useState<string>(() =>
+    user?.semester ? String(user.semester) : 'all'
+  );
   const [searchQuery, setSearchQuery] = useState('');
+
+  const currentSem = user?.semester ? Number(user.semester) : 1;
 
   useEffect(() => {
     if (user) {
       const studentRecords = db.getRecordsForStudent(user.id);
       setRecords(studentRecords);
+      if (user.semester) {
+        setSelectedSem(String(user.semester));
+      }
     }
   }, [user]);
 
+  const getRecordSemester = (r: AttendanceRecord): number | undefined => {
+    if (r.class_id) {
+      const cls = db.getClassById(r.class_id);
+      if (cls?.semester) return cls.semester;
+    }
+    if (r.course_code) {
+      const crs = db.getCourses().find((c) => c.code === r.course_code);
+      if (crs?.semester) return parseSemesterNumber(crs.semester, crs.code);
+      return parseSemesterNumber(undefined, r.course_code);
+    }
+    return undefined;
+  };
+
   const filteredRecords = records.filter(r => {
+    const recSem = getRecordSemester(r);
+    const matchesSemester =
+      selectedSem === 'all' || !recSem || recSem === Number(selectedSem);
+
     const matchesStatus = filterStatus === 'all' || 
       (filterStatus === 'present' && r.status === 'present') ||
       (filterStatus === 'late' && r.status === 'late') ||
@@ -51,7 +77,7 @@ export default function StudentHistoryPage() {
       (r.od_event_name && r.od_event_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (r.status && r.status.toLowerCase().includes(searchQuery.toLowerCase()));
 
-    return matchesStatus && matchesSearch;
+    return matchesSemester && matchesStatus && matchesSearch;
   });
 
   const getMethodBadge = (record: AttendanceRecord) => {
@@ -181,9 +207,28 @@ export default function StudentHistoryPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Filter className="w-4 h-4 text-gray-400" />
-          <span className="text-xs text-gray-500">Filter:</span>
+          <span className="text-xs text-gray-500">Semester:</span>
+          <select
+            value={selectedSem}
+            onChange={(e) => setSelectedSem(e.target.value)}
+            className="text-xs font-semibold border border-blue-200 rounded-lg px-2.5 py-1.5 bg-blue-50/40 text-[#1e3a8a] focus:outline-hidden focus:border-[#1e3a8a]"
+          >
+            <option value={String(currentSem)}>
+              Sem {currentSem} (Current)
+            </option>
+            {Array.from({ length: Math.max(0, currentSem - 1) }, (_, idx) => currentSem - 1 - idx).map(
+              (pastSem) => (
+                <option key={pastSem} value={String(pastSem)}>
+                  Sem {pastSem} (Past)
+                </option>
+              )
+            )}
+            <option value="all">All Semesters</option>
+          </select>
+
+          <span className="text-xs text-gray-500 ml-1">Status:</span>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}

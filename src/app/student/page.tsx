@@ -34,6 +34,15 @@ export default function StudentDashboard() {
   const [programDocs, setProgramDocs] = useState<ProgramDocument[]>([]);
   const [isCurriculumActive, setIsCurriculumActive] = useState(true);
 
+  const currentSemester = user?.semester ? Number(user.semester) : 1;
+  const [selectedSem, setSelectedSem] = useState<number>(currentSemester);
+
+  useEffect(() => {
+    if (user?.semester) {
+      setSelectedSem(Number(user.semester));
+    }
+  }, [user?.semester]);
+
   const loadStudentData = () => {
     if (user && user.role === 'student') {
       setDateDisplay(new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
@@ -44,7 +53,7 @@ export default function StudentDashboard() {
         : allDocs;
       setProgramDocs(batchFilteredDocs);
 
-      const studentStats = db.getStudentStats(user.id);
+      const studentStats = db.getStudentStats(user.id, selectedSem);
       setStats(studentStats);
 
       const studentClasses = db.getClasses(undefined, user.id);
@@ -68,7 +77,7 @@ export default function StudentDashboard() {
     loadStudentData();
     const interval = setInterval(loadStudentData, 4000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, selectedSem]);
 
   if (!user || !stats) {
     return <div className="p-8 text-center text-xs text-gray-500">Loading student dashboard...</div>;
@@ -206,7 +215,9 @@ export default function StudentDashboard() {
             </span>
             <span className="text-xs text-gray-500">/ {stats.totalClasses} total</span>
           </div>
-          <p className="text-[11px] text-gray-400 mt-2">Active semester count</p>
+          <p className="text-[11px] text-gray-400 mt-2">
+            {selectedSem === currentSemester ? 'Current semester count' : `Semester ${selectedSem} past count`}
+          </p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-[var(--border-grey)] shadow-xs">
@@ -242,24 +253,93 @@ export default function StudentDashboard() {
         
         {/* Subject-wise breakdown (7 cols) */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[var(--border-grey)] p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div>
               <h2 className="text-sm font-extrabold text-[#1e3a8a] uppercase tracking-wider flex items-center gap-2">
                 <BookOpen className="w-4 h-4" />
-                Subject-wise Attendance Breakdown
+                <span>Subject-wise Attendance</span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full normal-case ${
+                  selectedSem === currentSemester
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                }`}>
+                  {selectedSem === currentSemester ? `Sem ${selectedSem} (Current)` : `Sem ${selectedSem} (Past)`}
+                </span>
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                Detailed attendance percentage for all courses in Semester {user.semester || 1}.
+                {selectedSem === currentSemester
+                  ? `Showing ${stats.courseBreakdown.length} subject${stats.courseBreakdown.length === 1 ? '' : 's'} for your current Semester ${selectedSem}.`
+                  : `Viewing past attendance record for Semester ${selectedSem} (${stats.courseBreakdown.length} subjects).`}
               </p>
             </div>
-            <Link href="/student/history" className="text-xs font-bold text-[#1e3a8a] hover:underline flex items-center gap-1">
-              <span>View Logs</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="student-sem-select" className="text-[11px] font-bold text-gray-500">
+                  Semester:
+                </label>
+                <select
+                  id="student-sem-select"
+                  value={selectedSem}
+                  onChange={(e) => setSelectedSem(Number(e.target.value))}
+                  className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/40 text-[#1e3a8a] focus:outline-hidden focus:border-[#1e3a8a]"
+                >
+                  <option value={currentSemester}>
+                    Sem {currentSemester} (Current Semester)
+                  </option>
+                  {Array.from({ length: Math.max(0, currentSemester - 1) }, (_, idx) => currentSemester - 1 - idx).map(
+                    (pastSem) => (
+                      <option key={pastSem} value={pastSem}>
+                        Sem {pastSem} (Past Semester)
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <Link href="/student/history" className="text-xs font-bold text-[#1e3a8a] hover:underline flex items-center gap-1">
+                <span>View Logs</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
           </div>
 
-          <div className="space-y-3">
-            {stats.courseBreakdown.map((item) => (
+          {currentSemester > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedSem(currentSemester)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                  selectedSem === currentSemester
+                    ? 'bg-[#1e3a8a] text-white shadow-xs'
+                    : 'bg-gray-50 text-gray-700 border border-gray-200 hover:bg-gray-100'
+                }`}
+              >
+                Sem {currentSemester} (Current)
+              </button>
+              {Array.from({ length: currentSemester - 1 }, (_, i) => i + 1).map((pastSem) => (
+                <button
+                  key={pastSem}
+                  type="button"
+                  onClick={() => setSelectedSem(pastSem)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    selectedSem === pastSem
+                      ? 'bg-amber-600 text-white shadow-xs'
+                      : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
+                  }`}
+                >
+                  Sem {pastSem} (Past)
+                </button>
+              ))}
+            </div>
+          )}
+
+          {stats.courseBreakdown.length === 0 ? (
+            <div className="p-8 text-center rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-xs text-gray-500">
+              No subjects registered yet for Semester {selectedSem}.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {stats.courseBreakdown.map((item) => (
               <div key={item.courseId} className="p-4 rounded-xl border border-gray-100 bg-gray-50/40 hover:bg-white transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -289,8 +369,9 @@ export default function StudentDashboard() {
                   </p>
                 )}
               </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Right column: Leave / OD Tracker & Today's Schedule (5 cols) */}

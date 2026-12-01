@@ -1814,26 +1814,42 @@ class DataStore {
   }
 
   // --- Student Attendance Statistics ---
-  getStudentStats(studentId: string): AttendanceStats {
+  getStudentStats(studentId: string, filterSemester?: number): AttendanceStats {
     const student = this.profiles.find(p => p.id === studentId);
     const studentEnrollments = this.enrollments.filter(e => e.student_id === studentId);
     const enrolledSectionIds = studentEnrollments.map(e => e.section_id);
 
-    const relevantClasses = this.classes.filter(c => enrolledSectionIds.includes(c.section_id));
+    const effectiveSem =
+      filterSemester !== undefined
+        ? filterSemester
+        : student?.semester
+        ? parseSemesterNumber(student.semester)
+        : 1;
+    const deptId = student?.department_id;
+    const stuAy = student?.academic_year?.trim();
+
+    const relevantClasses = this.classes.filter(c => {
+      if (!enrolledSectionIds.includes(c.section_id)) return false;
+      const sec = this.sections.find(s => s.id === c.section_id);
+      const course = this.courses.find(cr => cr.id === sec?.course_id);
+      const cSem = sec?.semester || (course ? parseSemesterNumber(course.semester, course.code) : undefined);
+      return !cSem || cSem === effectiveSem;
+    });
+
     const studentRecords = this.records.filter(
       r => r.student_id === studentId && (r.status === 'present' || r.status === 'late' || r.status === 'excused')
     );
 
     const courseMap = new Map<string, { total: number; attended: number; courseCode: string; courseName: string }>();
 
-    // 1. Populate courses from student's department & semester
-    const sem = student?.semester ? parseSemesterNumber(student.semester) : undefined;
-    const deptId = student?.department_id;
+    // 1. Populate courses strictly for the selected/current semester, department, and batch
     const applicableCourses = this.courses.filter(c => {
       const matchDept = !deptId || !c.department_id || c.department_id === deptId;
       const cSem = parseSemesterNumber(c.semester, c.code);
-      const matchSem = !sem || !cSem || cSem === sem;
-      return matchDept && matchSem;
+      const matchSem = cSem === effectiveSem;
+      const cAy = parseCourseAcademicYear(c.semester, c.academic_year);
+      const matchAy = !stuAy || !cAy || cAy === stuAy;
+      return matchDept && matchSem && matchAy;
     });
 
     applicableCourses.forEach(c => {
@@ -1849,6 +1865,8 @@ class DataStore {
       const sec = this.sections.find(s => s.id === cls.section_id);
       const course = this.courses.find(c => c.id === sec?.course_id);
       if (course) {
+        const cSem = sec?.semester || parseSemesterNumber(course.semester, course.code);
+        if (cSem !== effectiveSem) return;
         if (!courseMap.has(course.id)) {
           courseMap.set(course.id, {
             total: 0,
@@ -1872,7 +1890,9 @@ class DataStore {
         if (course) targetCourseId = course.id;
       }
       if (!targetCourseId && rec.course_code) {
-        const found = this.courses.find(c => c.code === rec.course_code);
+        const found = this.courses.find(
+          c => c.code === rec.course_code && parseSemesterNumber(c.semester, c.code) === effectiveSem
+        );
         if (found) targetCourseId = found.id;
       }
       if (targetCourseId && courseMap.has(targetCourseId)) {
@@ -1892,14 +1912,13 @@ class DataStore {
         if (course) targetCourseId = course.id;
       }
       if (!targetCourseId && rec.course_code) {
-        const found = this.courses.find(c => c.code === rec.course_code);
+        const found = this.courses.find(
+          c => c.code === rec.course_code && parseSemesterNumber(c.semester, c.code) === effectiveSem
+        );
         if (found) targetCourseId = found.id;
       }
       if (targetCourseId && courseMap.has(targetCourseId)) {
         courseMap.get(targetCourseId)!.attended += 1;
-      } else if (courseMap.size > 0) {
-        const first = courseMap.keys().next().value;
-        if (first) courseMap.get(first)!.attended += 1;
       }
     });
 
