@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin, isServerSupabaseConfigured } from '@/lib/supabaseServer';
+import { parseSemesterNumber } from '@/lib/semesterUtils';
 
 export async function GET() {
   if (!isServerSupabaseConfigured || !supabaseAdmin) {
@@ -83,10 +84,18 @@ export async function GET() {
     });
 
     const profileMap = new Map(profiles.map((p: any) => [p.id, p.full_name]));
-    const courses = (coursesRes.data || []).map((c: any) => ({
-      ...c,
-      assigned_faculty_name: c.assigned_faculty_name || (c.assigned_faculty_id ? profileMap.get(c.assigned_faculty_id) : undefined),
-    }));
+    const courses = (coursesRes.data || []).map((c: any) => {
+      const code = c.code || c.course || '';
+      const name = c.name || c.course_title || '';
+      const parsedSem = parseSemesterNumber(c.semester, code);
+      return {
+        ...c,
+        code,
+        name,
+        semester: parsedSem,
+        assigned_faculty_name: c.assigned_faculty_name || (c.assigned_faculty_id ? profileMap.get(c.assigned_faculty_id) : undefined),
+      };
+    });
 
     return NextResponse.json({
       success: true,

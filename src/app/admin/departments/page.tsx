@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { Department, Course, Section, CurriculumSettings, ProgramDocument } from '@/types';
-import { parseSemesterNumber } from '@/app/manager/subjects/page';
+import { parseSemesterNumber } from '@/lib/semesterUtils';
 import { 
   ArrowLeft, 
   Building2, 

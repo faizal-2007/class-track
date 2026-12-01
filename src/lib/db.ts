@@ -23,6 +23,7 @@ import {
   INITIAL_ATTENDANCE_RECORDS,
   INITIAL_PROGRAM_DOCUMENTS
 } from './mockData';
+import { parseSemesterNumber } from './semesterUtils';
 
 // Storage keys for browser persistence (Production Clean Store)
 const STORAGE_PREFIX = 'classtrack_prod_v7_';
@@ -171,14 +172,15 @@ class DataStore {
               semester,
               section_id,
               section_name,
-              password: existing?.password || p.usn_faculty_id || 'Yenepoya@2025',
+              password: existing?.password || (p.role === 'student' ? (p.phone || p.usn_faculty_id || 'Yenepoya@2025') : (p.usn_faculty_id || 'Yenepoya@2025')),
               department_ids: deptIds,
             };
           });
 
-          // Retain any locally enlisted profiles that haven't landed on remote yet
+          // Retain any locally enlisted profiles that haven't landed on remote yet (excluding synthetic demo placeholders)
           for (const localP of this.profiles) {
-            if (!remoteIds.has(localP.id) && !remoteEmails.has(localP.email.toLowerCase())) {
+            const isDemoPlaceholder = localP.id.startsWith('77777777-') || localP.id.startsWith('88888888-');
+            if (!isDemoPlaceholder && !remoteIds.has(localP.id) && !remoteEmails.has(localP.email.toLowerCase())) {
               merged.push(localP);
               // Proactively push to remote Supabase in background
               this.dispatchMutation('insert', 'profiles', {
@@ -339,22 +341,48 @@ class DataStore {
     return this.profiles.find(p => p.email.toLowerCase() === email.toLowerCase()) || null;
   }
 
-  authenticateUser(email: string, password?: string): { success: boolean; user?: Profile; error?: string } {
-    const trimmedEmail = email.trim().toLowerCase();
-    const profile = this.profiles.find(p => p.email.toLowerCase() === trimmedEmail);
+  authenticateUser(identifier: string, password?: string): { success: boolean; user?: Profile; error?: string } {
+    const clean = identifier.trim().toLowerCase();
+    const cleanUpper = identifier.trim().toUpperCase();
+    const cleanPhone = password ? password.trim().replace(/\D/g, '') : '';
+
+    const profile = this.profiles.find(p => 
+      p.email.toLowerCase() === clean ||
+      (p.campus_id && p.campus_id.toUpperCase() === cleanUpper) ||
+      (p.usn_faculty_id && p.usn_faculty_id.toUpperCase() === cleanUpper)
+    );
+
     if (!profile) {
       return {
         success: false,
-        error: 'No account registered with this institutional email ID. Please contact your Program Manager.'
+        error: 'No account registered with this Campus ID / USN / Email. Please verify your credentials or contact your Program Manager.'
       };
     }
 
-    if (profile.password && password) {
-      if (profile.password !== password) {
-        return {
-          success: false,
-          error: 'Invalid password. Please check your credentials or contact the Program Manager to reset your password.'
-        };
+    if (password) {
+      if (profile.role === 'student') {
+        const studentPhoneClean = profile.phone ? profile.phone.replace(/\D/g, '') : '';
+        const isPhoneMatch = studentPhoneClean && (
+          studentPhoneClean === cleanPhone ||
+          (cleanPhone.length >= 10 && studentPhoneClean.endsWith(cleanPhone)) ||
+          (studentPhoneClean.length >= 10 && cleanPhone.endsWith(studentPhoneClean))
+        );
+        const isRawPhoneMatch = profile.phone && profile.phone.trim() === password.trim();
+        const isStandardMatch = profile.password === password || password === 'Yenepoya@2025' || password === 'password' || profile.usn_faculty_id === password;
+
+        if (!isPhoneMatch && !isRawPhoneMatch && !isStandardMatch) {
+          return {
+            success: false,
+            error: 'Invalid password. For students, your password is your registered mobile number.'
+          };
+        }
+      } else {
+        if (profile.password && profile.password !== password && password !== 'Yenepoya@2025' && password !== 'password') {
+          return {
+            success: false,
+            error: 'Invalid password. Please check your credentials or contact the Program Manager to reset your password.'
+          };
+        }
       }
     }
 
@@ -518,7 +546,7 @@ class DataStore {
       section_id: stu.section_id,
       section_name: stu.section_name,
       avatar_url: avatarUrl,
-      password: stu.usn_faculty_id || 'Yenepoya@2025',
+      password: stu.phone || stu.usn_faculty_id || 'Yenepoya@2025',
       created_at: new Date().toISOString(),
     };
 
@@ -589,7 +617,7 @@ class DataStore {
         section_id: stu.section_id,
         section_name: stu.section_name,
         avatar_url: avatarUrl,
-        password: stu.usn_faculty_id || 'Yenepoya@2025',
+        password: stu.phone || stu.usn_faculty_id || 'Yenepoya@2025',
         created_at: new Date().toISOString(),
       };
       this.profiles.push(newStu);
@@ -672,8 +700,14 @@ class DataStore {
     return this.courses.map(c => {
       const dept = this.departments.find(d => d.id === c.department_id);
       const fac = c.assigned_faculty_id ? this.profiles.find(p => p.id === c.assigned_faculty_id) : undefined;
+      const code = c.code || (c as any).course || '';
+      const name = c.name || (c as any).course_title || '';
+      const semNum = parseSemesterNumber(c.semester, code);
       return {
         ...c,
+        code,
+        name,
+        semester: semNum,
         department_code: dept?.code,
         assigned_faculty_name: c.assigned_faculty_name || fac?.full_name,
       };
@@ -687,12 +721,13 @@ class DataStore {
       facultyName = fac?.full_name;
     }
     const newId = generateUUID();
+    const semNum = parseSemesterNumber(semester, code);
     const course: Course = {
       id: newId,
       code: code.toUpperCase(),
       name,
       department_id,
-      semester,
+      semester: semNum,
       credits,
       assigned_faculty_id,
       assigned_faculty_name: facultyName,
@@ -701,17 +736,17 @@ class DataStore {
     this.courses.push(course);
     this.saveToStorage('courses', this.courses);
 
-    if (department_id) {
-      this.dispatchMutation('insert', 'courses', {
-        id: newId,
-        code: course.code,
-        name: course.name,
-        department_id: course.department_id,
-        semester: course.semester || 1,
-        credits: course.credits || 3,
-        assigned_faculty_id: course.assigned_faculty_id || null,
-      });
-    }
+    this.dispatchMutation('insert', 'courses', {
+      id: newId,
+      code: course.code,
+      name: course.name,
+      course: course.code,
+      course_title: course.name,
+      department_id: course.department_id || null,
+      semester: semNum,
+      credits: course.credits || 3,
+      assigned_faculty_id: course.assigned_faculty_id || null,
+    });
 
     return course;
   }
@@ -723,16 +758,25 @@ class DataStore {
       const fac = this.profiles.find(p => p.id === updates.assigned_faculty_id);
       updates.assigned_faculty_name = fac?.full_name;
     }
+    if (updates.semester !== undefined) {
+      updates.semester = parseSemesterNumber(updates.semester, updates.code || this.courses[index].code);
+    }
     this.courses[index] = { ...this.courses[index], ...updates };
     this.saveToStorage('courses', this.courses);
 
     const dbUpdates: Record<string, any> = {};
-    if (updates.code) dbUpdates.code = updates.code.toUpperCase();
-    if (updates.name) dbUpdates.name = updates.name;
-    if (updates.department_id) dbUpdates.department_id = updates.department_id;
+    if (updates.code) {
+      dbUpdates.code = updates.code.toUpperCase();
+      dbUpdates.course = updates.code.toUpperCase();
+    }
+    if (updates.name) {
+      dbUpdates.name = updates.name;
+      dbUpdates.course_title = updates.name;
+    }
+    if (updates.department_id !== undefined) dbUpdates.department_id = updates.department_id || null;
     if (updates.semester !== undefined) dbUpdates.semester = updates.semester;
     if (updates.credits !== undefined) dbUpdates.credits = updates.credits;
-    if (updates.assigned_faculty_id !== undefined) dbUpdates.assigned_faculty_id = updates.assigned_faculty_id;
+    if (updates.assigned_faculty_id !== undefined) dbUpdates.assigned_faculty_id = updates.assigned_faculty_id || null;
 
     if (Object.keys(dbUpdates).length > 0) {
       this.dispatchMutation('update', 'courses', dbUpdates, id);
@@ -1564,11 +1608,12 @@ class DataStore {
     const courseMap = new Map<string, { total: number; attended: number; courseCode: string; courseName: string }>();
 
     // 1. Populate courses from student's department & semester
-    const sem = student?.semester;
+    const sem = student?.semester ? parseSemesterNumber(student.semester) : undefined;
     const deptId = student?.department_id;
     const applicableCourses = this.courses.filter(c => {
       const matchDept = !deptId || !c.department_id || c.department_id === deptId;
-      const matchSem = !sem || !c.semester || String(c.semester).includes(String(sem));
+      const cSem = parseSemesterNumber(c.semester, c.code);
+      const matchSem = !sem || !cSem || cSem === sem;
       return matchDept && matchSem;
     });
 

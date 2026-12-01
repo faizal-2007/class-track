@@ -117,15 +117,15 @@ export default function LoginPage() {
                   : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              Student Login (USN / Email)
+              Student Login (Campus ID)
             </button>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
-            {/* Identifier Field (Email or USN) */}
+            {/* Identifier Field (Email or Campus ID) */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                {loginRoleMode === 'student' ? 'University Seat No. (USN) or Student Email' : 'Institutional Email ID (@yenepoya.edu.in)'}
+                {loginRoleMode === 'student' ? 'Campus ID (or USN)' : 'Institutional Email ID (@yenepoya.edu.in)'}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
@@ -134,13 +134,13 @@ export default function LoginPage() {
                   required
                   value={emailOrUsn}
                   onChange={(e) => setEmailOrUsn(e.target.value)}
-                  placeholder={loginRoleMode === 'student' ? 'e.g. 4YE21CS099 or student.cse@yenepoya.edu.in' : 'name@yenepoya.edu.in'}
+                  placeholder={loginRoleMode === 'student' ? 'e.g. YEN-CS001 or 4YE21CS099' : 'name@yenepoya.edu.in'}
                   className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
               </div>
               {loginRoleMode === 'student' && (
                 <p className="text-[10px] text-gray-400 mt-1">
-                  Students can sign in directly using their USN (e.g. <code>4YE21CS099</code>).
+                  Students sign in with their Campus ID (e.g. <code>YEN-CS001</code>) and registered phone number.
                 </p>
               )}
             </div>
@@ -149,7 +149,7 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-gray-700">
-                  Password
+                  {loginRoleMode === 'student' ? 'Password (Registered Phone Number)' : 'Password'}
                 </label>
                 <button
                   type="button"
@@ -166,7 +166,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={loginRoleMode === 'student' ? 'Enter password (default: your USN or Yenepoya@2025)' : 'Enter your account password'}
+                  placeholder={loginRoleMode === 'student' ? 'Enter 10-digit registered mobile number' : 'Enter your account password'}
                   className="w-full pl-9 pr-10 py-2.5 text-xs rounded-lg border border-[var(--border-grey)] focus:outline-hidden focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                 />
                 <button
@@ -239,8 +239,8 @@ export default function LoginPage() {
                     <button type="button" onClick={() => setQuickCredentials('faculty.cse@yenepoya.edu.in', 'Faculty@cse2025', 'faculty')} className="px-2 py-0.5 rounded bg-blue-50 text-[#1e3a8a] font-bold text-[9px] hover:bg-blue-100">Quick Fill</button>
                   </div>
                   <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
-                    <div>• <strong>Student (USN Login)</strong>: <code className="text-blue-900">4YE21CS099</code> / <code className="text-blue-900">student.cse@yenepoya.edu.in</code></div>
-                    <button type="button" onClick={() => setQuickCredentials('4YE21CS099', '4YE21CS099', 'student')} className="px-2 py-0.5 rounded bg-[#92d40e]/20 text-[#3b5e00] font-bold text-[9px] hover:bg-[#92d40e]/40">Quick Fill</button>
+                    <div>• <strong>Student (Campus ID Login)</strong>: <code className="text-blue-900">YEN-CS001</code> • Password: Phone (<code className="text-blue-900">9845011111</code>)</div>
+                    <button type="button" onClick={() => setQuickCredentials('YEN-CS001', '9845011111', 'student')} className="px-2 py-0.5 rounded bg-[#92d40e]/20 text-[#3b5e00] font-bold text-[9px] hover:bg-[#92d40e]/40">Quick Fill</button>
                   </div>
                   <div className="flex items-center justify-between bg-white p-1.5 rounded border border-gray-100">
                     <div>• <strong>Program Manager</strong>: <code className="text-blue-900">yashwinvshettighar@yenepoya.edu.in</code></div>

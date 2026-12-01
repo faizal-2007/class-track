@@ -49,6 +49,21 @@ export const INITIAL_PROFILES: Profile[] = [
     password: 'Proxima@pm2025',
     created_at: '2024-01-10T09:00:00Z',
   },
+  // 4. Demonstration Student
+  {
+    id: '77777777-7777-7777-7777-777777777001',
+    email: 'student.cse@yenepoya.edu.in',
+    full_name: 'Faizal Khan (Student)',
+    role: 'student',
+    usn_faculty_id: '4YE21CS099',
+    campus_id: 'YEN-CS001',
+    phone: '9845011111',
+    password: '9845011111',
+    semester: 3,
+    year: '2nd Year',
+    section_name: 'Section A',
+    created_at: '2024-01-10T09:00:00Z',
+  },
 ];
 
 // Clean production state - empty courses and academic calendar ready for real data input

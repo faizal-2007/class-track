@@ -26,6 +26,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import SyllabusUploader from '@/components/SyllabusUploader';
+import { parseSemesterNumber } from '@/lib/semesterUtils';
 
 type ImportedSubject = {
   code: string;
@@ -35,34 +36,6 @@ type ImportedSubject = {
   electiveOptions?: string[];
   included: boolean;
 };
-
-export function parseSemesterNumber(semester: string | number | undefined | null): number | null {
-  if (semester === undefined || semester === null) return null;
-  if (typeof semester === 'number') {
-    return Number.isFinite(semester) ? semester : null;
-  }
-  const s = String(semester).trim().toUpperCase();
-  if (!s) return null;
-
-  // Check Roman numerals (from longest / most specific to shortest)
-  if (/\bVIII\b/.test(s) || s.startsWith('VIII') || s.includes('VIII')) return 8;
-  if (/\bVII\b/.test(s) || s.startsWith('VII') || s.includes('VII')) return 7;
-  if (/\bVI\b/.test(s) || s.startsWith('VI') || s.includes('VI')) return 6;
-  if (/\bIV\b/.test(s) || s.startsWith('IV') || s.includes('IV')) return 4;
-  if (/\bV\b/.test(s) || s.startsWith('V') || s.includes('V')) return 5;
-  if (/\bIII\b/.test(s) || s.startsWith('III') || s.includes('III')) return 3;
-  if (/\bII\b/.test(s) || s.startsWith('II') || s.includes('II')) return 2;
-  if (/\bI\b/.test(s) || s.startsWith('I ') || s === 'I' || s.includes('I SEMESTER')) return 1;
-
-  // Extract digits if any
-  const match = s.match(/\d+/);
-  if (match) {
-    const num = parseInt(match[0], 10);
-    if (!isNaN(num) && num >= 1 && num <= 12) return num;
-  }
-
-  return null;
-}
 
 export default function ManagerSubjectsPage() {
   const { user } = useAuth();
@@ -381,7 +354,7 @@ export default function ManagerSubjectsPage() {
       c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
       facultyName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDept = selectedDeptFilter === 'all' || c.department_id === selectedDeptFilter;
-    const semNum = parseSemesterNumber(c.semester);
+    const semNum = parseSemesterNumber(c.semester, c.code);
     const matchesSemester = selectedSemesterFilter === 'all' || semNum === parseInt(selectedSemesterFilter, 10);
     return matchesSearch && matchesDept && matchesSemester;
   });
@@ -630,7 +603,7 @@ export default function ManagerSubjectsPage() {
           </span>
         </button>
         {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
-          const semCount = courses.filter(c => parseSemesterNumber(c.semester) === sem).length;
+          const semCount = courses.filter(c => parseSemesterNumber(c.semester, c.code) === sem).length;
           return (
             <button
               key={sem}
@@ -697,7 +670,7 @@ export default function ManagerSubjectsPage() {
                   const assignedTeacher = facultyList.find(f => f.id === c.assigned_faculty_id);
                   const teacherName = c.assigned_faculty_name || assignedTeacher?.full_name;
                   const isAssigned = Boolean(c.assigned_faculty_id && teacherName);
-                  const parsedSem = parseSemesterNumber(c.semester);
+                  const parsedSem = parseSemesterNumber(c.semester, c.code);
                   return (
                     <tr key={c.id} className="hover:bg-gray-50/80 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-[#1e3a8a]">

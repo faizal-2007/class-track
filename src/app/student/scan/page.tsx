@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
 import { Course } from '@/types';
+import { parseSemesterNumber } from '@/lib/semesterUtils';
 import QRScanner from '@/components/QRScanner';
 import confetti from 'canvas-confetti';
 import { 
@@ -65,9 +66,9 @@ function StudentScanContent() {
   useEffect(() => {
     if (user) {
       const allCourses = db.getCourses();
-      const studentSem = user.semester;
+      const studentSem = user.semester ? parseSemesterNumber(user.semester) : null;
       const filtered = studentSem 
-        ? allCourses.filter(c => !c.semester || String(c.semester).includes(String(studentSem)))
+        ? allCourses.filter(c => parseSemesterNumber(c.semester, c.code) === studentSem)
         : allCourses;
       setAvailableCourses(filtered.length > 0 ? filtered : allCourses);
       if (filtered.length > 0) {
