@@ -99,9 +99,9 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Main Navbar */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16 gap-3 lg:gap-5">
+      {/* Main Brand & User Row */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-14 sm:h-16 gap-4">
           {/* Logo & App Name */}
           <Link href={getHomeHref()} className="flex items-center gap-3 shrink-0 group">
             <Image
@@ -112,7 +112,7 @@ export default function Navbar() {
               className="h-10 sm:h-11 w-auto object-contain shrink-0"
               priority
             />
-            <div className="hidden lg:flex flex-col justify-center pl-3 border-l border-[var(--border-grey)] shrink-0">
+            <div className="hidden sm:flex flex-col justify-center pl-3 border-l border-[var(--border-grey)] shrink-0">
               <span className="font-extrabold text-[15px] leading-tight tracking-tight text-[var(--brand-navy)] flex items-center gap-1.5 whitespace-nowrap">
                 <span>Class Track</span>
                 <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#92d40e]/20 text-[#4e7900] border border-[#92d40e]/40 leading-none">
@@ -131,40 +131,11 @@ export default function Navbar() {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          {user && (
-            <nav className="hidden md:flex flex-1 items-center justify-center min-w-0">
-              <div className="flex items-center justify-center gap-1 lg:gap-1.5 xl:gap-2 p-1 rounded-xl bg-gray-50/90 border border-gray-200/80 overflow-x-auto scrollbar-none">
-                {navLinks.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-lg text-[11.5px] xl:text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
-                        isActive
-                          ? 'bg-[#1e3a8a] text-white shadow-xs'
-                          : 'text-gray-700 hover:text-[#1e3a8a] hover:bg-white'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </nav>
-          )}
-
           {/* User profile & logout */}
           {user ? (
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="text-right hidden sm:block max-w-[170px] xl:max-w-[210px]">
-                <p
-                  className="text-xs font-bold text-[var(--text-dark)] leading-tight truncate"
-                  title={user.full_name}
-                >
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="text-right hidden sm:block">
+                <p className="text-xs font-bold text-[var(--text-dark)] leading-tight whitespace-nowrap">
                   {user.full_name}
                 </p>
                 <div className="flex items-center justify-end gap-1.5 mt-0.5 whitespace-nowrap">
@@ -214,6 +185,34 @@ export default function Navbar() {
           )}
         </div>
       </div>
+
+      {/* Evenly Spaced Desktop Navigation Bar */}
+      {user && (
+        <nav className="hidden md:block border-t border-gray-100 bg-gray-50/70">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto scrollbar-none">
+              {navLinks.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#1e3a8a] text-white shadow-xs'
+                        : 'text-gray-700 hover:text-[#1e3a8a] hover:bg-white'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+      )}
 
       {/* Mobile navigation bottom bar for responsive student/faculty use */}
       {user && (
