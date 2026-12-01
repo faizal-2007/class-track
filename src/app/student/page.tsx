@@ -374,9 +374,13 @@ export default function StudentDashboard() {
                 <Clock className="w-4 h-4" />
                 Today&apos;s Lectures
               </h2>
-              <span className="text-xs font-semibold text-gray-500">
-                {dateDisplay}
-              </span>
+              <Link
+                href="/student/timetable"
+                className="text-xs font-bold text-[#1e3a8a] hover:underline flex items-center gap-1"
+              >
+                <span>Full Timetable</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
 
             {(() => {

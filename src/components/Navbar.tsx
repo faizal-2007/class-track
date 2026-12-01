@@ -54,6 +54,7 @@ export default function Navbar() {
     if (role === 'faculty') {
       return [
         { label: 'Classes', href: '/faculty', icon: Clock },
+        { label: 'Timetable', href: '/faculty/classes', icon: Calendar },
         { label: 'Students', href: '/faculty/students', icon: Users },
         { label: 'Calendar', href: '/faculty/calendar', icon: Calendar },
         { label: 'Reports', href: '/faculty/reports', icon: BarChart3 },
@@ -62,6 +63,7 @@ export default function Navbar() {
     if (role === 'student') {
       return [
         { label: 'Dashboard', href: '/student', icon: Clock },
+        { label: 'Timetable', href: '/student/timetable', icon: Calendar },
         { label: 'Scan QR', href: '/student/scan', icon: QrCode },
         { label: 'History', href: '/student/history', icon: BarChart3 },
       ];

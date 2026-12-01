@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/db';
-import { ClassSession, Section, AttendanceSession } from '@/types';
+import { ClassSession, Section, AttendanceSession, AcademicCalendarItem } from '@/types';
+import WeeklyTimetableGrid from '@/components/WeeklyTimetableGrid';
 import { 
   ArrowLeft, 
   Plus, 
@@ -20,8 +21,12 @@ import {
 export default function FacultyClassesPage() {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassSession[]>([]);
+  const [allClasses, setAllClasses] = useState<ClassSession[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [holidays, setHolidays] = useState<AcademicCalendarItem[]>([]);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewScope, setViewScope] = useState<'mine' | 'all'>('mine');
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Form states
@@ -36,9 +41,11 @@ export default function FacultyClassesPage() {
   const refreshSchedule = React.useCallback(() => {
     if (!user) return;
     setClasses(db.getClasses(user.id));
+    setAllClasses(db.getClasses());
     const allSections = db.getSections();
     setSections(allSections);
     setSessions(db.getSessions());
+    setHolidays(db.getCalendar().filter((c) => c.type === 'holiday'));
     if (allSections.length > 0 && !sectionId) setSectionId(allSections[0].id);
   }, [user, sectionId]);
 
@@ -101,21 +108,82 @@ export default function FacultyClassesPage() {
         </button>
       </div>
 
-      {/* Class list */}
-      <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="text-xs font-extrabold text-gray-700 uppercase tracking-wider">
-            Assigned Teaching Schedule ({classes.length} Lectures)
-          </h2>
+      {/* View Scope & Display Mode Toggle */}
+      <div className="bg-white p-3.5 rounded-xl border border-[var(--border-grey)] flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center p-1 bg-gray-100 rounded-xl border border-gray-200">
+          <button
+            type="button"
+            onClick={() => setViewScope('mine')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              viewScope === 'mine'
+                ? 'bg-[#1e3a8a] text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            My Timetable ({classes.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewScope('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              viewScope === 'all'
+                ? 'bg-[#1e3a8a] text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            All Department Timetable ({allClasses.length})
+          </button>
         </div>
 
-        <div className="divide-y divide-gray-100">
-          {classes.length === 0 ? (
-            <div className="p-8 text-center text-xs text-gray-500">
-              No timetable lectures scheduled yet. Classes added by the Program Manager will appear here automatically.
-            </div>
-          ) : (
-            classes.map((cls) => {
+        <div className="flex items-center p-1 bg-gray-100 rounded-xl border border-gray-200">
+          <button
+            type="button"
+            onClick={() => setViewMode('grid')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+              viewMode === 'grid'
+                ? 'bg-white text-[#1e3a8a] shadow-xs'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Weekly Grid
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+              viewMode === 'list'
+                ? 'bg-white text-[#1e3a8a] shadow-xs'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            List View
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'grid' ? (
+        <WeeklyTimetableGrid
+          classes={viewScope === 'mine' ? classes : allClasses}
+          sessions={sessions}
+          holidays={holidays}
+          roleView="faculty"
+        />
+      ) : (
+        /* Class list */
+        <div className="bg-white rounded-xl border border-[var(--border-grey)] overflow-hidden shadow-xs">
+          <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 className="text-xs font-extrabold text-gray-700 uppercase tracking-wider">
+              {viewScope === 'mine' ? 'Assigned Teaching Schedule' : 'Complete Timetable'} ({(viewScope === 'mine' ? classes : allClasses).length} Lectures)
+            </h2>
+          </div>
+
+          <div className="divide-y divide-gray-100">
+            {(viewScope === 'mine' ? classes : allClasses).length === 0 ? (
+              <div className="p-8 text-center text-xs text-gray-500">
+                No timetable lectures scheduled yet. Classes added by the Program Manager will appear here automatically.
+              </div>
+            ) : (
+              (viewScope === 'mine' ? classes : allClasses).map((cls) => {
               const clsSessions = sessions.filter(s => s.class_id === cls.id);
               const liveSession = clsSessions.find(s => s.is_active && new Date(s.expires_at).getTime() > Date.now());
               return (
@@ -186,8 +254,9 @@ export default function FacultyClassesPage() {
               );
             })
           )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Add Class Modal */}
       {showAddModal && (
